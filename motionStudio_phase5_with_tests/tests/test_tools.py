@@ -328,6 +328,7 @@ class ToolTests(unittest.TestCase):
         # the listing run used the opencode models command
         argv = run_mock.call_args[0][0]
         self.assertEqual(argv[-1], "models")
+        self.assertEqual(run_mock.call_args.kwargs["cwd"], ROOT)
 
     def test_no_backends_is_actionable(self):
         """REQ AI-9 with zero providers AND zero tools: errors stay actionable."""

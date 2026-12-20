@@ -249,7 +249,9 @@ def _minimal_env() -> dict:
     their login, not ours). App env vars (keys, config) never leak in.
     """
     keys = ("PATH", "SYSTEMROOT", "COMSPEC", "TEMP", "TMP", "HOME",
-            "USERPROFILE", "APPDATA", "LOCALAPPDATA", "LANG", "TERM")
+            "USERPROFILE", "APPDATA", "LOCALAPPDATA", "CODEX_HOME",
+            "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
+            "XDG_STATE_HOME", "LANG", "TERM")
     return {k: os.environ[k] for k in keys if k in os.environ}
 
 
@@ -289,7 +291,7 @@ def list_tool_models(tid: str) -> list[str]:
         timeout = max(15, min(600, int(tool.get("timeoutSec") or 60)))
         try:
             proc = subprocess.run([exe, "models"], capture_output=True, text=True,
-                                  timeout=timeout, cwd=tempfile.mkdtemp(prefix="motionstudio-tool-"),
+                                  timeout=timeout, cwd=Path(__file__).resolve().parent.parent,
                                   env=_minimal_env())
             ids = _parse_model_lines(proc.stdout or "")
             if proc.returncode == 0 and ids:

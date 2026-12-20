@@ -44,7 +44,8 @@ TOOL_PRESETS = {
     "codex": {
         "label": "Codex CLI",
         "exe": "codex",
-        "baseArgs": ["exec"],
+        "baseArgs": ["exec", "--ephemeral", "--sandbox", "read-only",
+                     "--skip-git-repo-check"],
         "promptVia": "stdin",
         "modelFlag": "-m",
         "listModels": False,
@@ -70,7 +71,7 @@ TOOL_PRESETS = {
         "exe": "agy",
         "baseArgs": ["-p", "{prompt}"],
         "promptVia": "arg",
-        "modelFlag": "-m",
+        "modelFlag": "--model",
         "listModels": False,
     },
     "custom": {

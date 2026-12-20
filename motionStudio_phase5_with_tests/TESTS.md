@@ -99,6 +99,20 @@ listing capability + timeout, and REQ AI-9 with zero tools and zero
 providers. All subprocess calls are mocked — no real CLI needs to be
 installed.
 
+## Live external CLI integration (opt-in)
+
+`pnpm test:live-tools` runs three real integrations through the app's FastAPI
+tool-configuration and AI-generation routes. It invokes the installed OpenCode,
+Codex, and Antigravity CLIs with their user-profile authentication. OpenCode's
+model-refresh route is also checked. The default `pnpm test` suite skips these
+network and account-dependent cases.
+
+The live tests use the free OpenCode DeepSeek model, `gpt-6-luna` with low
+reasoning for Codex, and `gemini-helium-low` for Antigravity. Keep those CLIs
+installed and logged in before running the opt-in command. Each test uses a
+temporary app settings database and asks the model to return a short marker.
+No project files or app data are sent to the tools.
+
 ## Frontend checks
 
 ```powershell
@@ -131,3 +145,5 @@ It needs Google Chrome installed (playwright-core uses the system Chrome).
   or API keys.
 - Renderer-dependent tests: probe for skia like `tests/test_api.py` does and
   `skipIf` with an actionable message.
+- Live CLI tests must be opt-in and must exercise the app's real HTTP tool and
+  generation routes. Do not mock subprocesses in `tests/test_live_tools.py`.

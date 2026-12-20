@@ -93,6 +93,10 @@ tiny prompt through it.
 - **Models**: add ids manually everywhere; OpenCode tools can fetch their list
   (`opencode models`). Starred ids pin first, per-stage defaults work exactly like
   providers' (REQ EXT-4).
+- `pnpm test:live-tools` checks the real OpenCode, Codex, and Antigravity CLIs
+  through the app's tool and generation routes. It is opt-in and requires those
+  CLIs to be installed and authenticated. The regular mocked suite stays safe to
+  run without model accounts or network access.
 - Every model picker now lists enabled tools next to providers; each stage can default to
   a provider **or** a tool, and `ai generate --tool ID` / `generate --tool ID` route
   through one directly. Results always pass the same validate → preview → diff → apply

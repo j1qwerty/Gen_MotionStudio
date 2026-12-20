@@ -10,7 +10,8 @@ Node/pnpm: Node 22, pnpm 12.10.1
 
 | Check | Result | Details |
 |---|---|---|
-| Full Python suite (`pnpm test`) | **PASS** | 41 passed, 0 failed; 15 deprecation warnings. |
+| Full Python suite (`pnpm test`) | **PASS** | 41 passed, 3 opt-in live tool tests skipped, 0 failed; 15 deprecation warnings. |
+| Live app-tool integrations (`pnpm test:live-tools`) | **PASS** | 3 passed. Real OpenCode, Codex, and Antigravity CLIs were called through `/api/tools/list` and `/api/ai/generate`; OpenCode model refresh also passed. |
 | Phase 1 (`pnpm test:phase1`) | **PASS** | 9 passed. |
 | Phase 2 (`pnpm test:phase2`) | **PASS** | 6 passed. |
 | Phase 3 (`pnpm test:phase3`) | **PASS** | 5 passed. |
@@ -36,7 +37,11 @@ Live CLI checks completed after the automated suite:
 | Codex CLI | **PASS** | Codex CLI v0.179.0-alpha.5.1 is signed in with ChatGPT auth. Its catalog lists 13 models, including `gpt-6-luna`. A one-word response test with Luna at low reasoning returned `OK`. |
 | Codex subscription tier | **Not exposed by CLI** | The CLI reports login state and model catalog but no plan name or remaining subscription quota. No subscription tier is inferred from the successful auth check. |
 
-These provider checks are live smoke tests and are separate from `pnpm test`. They confirm basic access and response generation, not model quality or every model capability.
+The live test file is `tests/test_live_tools.py`. It configures each CLI through the app's tool API and calls the shared generation endpoint, checking the backend, tool id, model id, and returned marker. OpenCode model refresh is included. The normal suite skips the three network-backed cases unless `MOTIONSTUDIO_LIVE_TOOL_TESTS=1` is set. Run them with `pnpm test:live-tools`.
+
+The first live run exposed several app integration problems. The subprocess environment omitted the user's XDG paths, so OpenCode lost its D: auth and model catalog. Its `models` command also returned an empty list when run from the isolated temp directory. The runner now passes through XDG and Codex home variables, and model discovery runs from the app root. Antigravity requires `--model` rather than `-m`, so its preset now uses the accepted flag. Codex app calls now use an ephemeral read-only run and skip the git-repository check because the runner uses an isolated temp directory. All three live app-path tests passed after these fixes.
+
+The model checks confirm account access and basic response generation. They do not measure model quality or every model capability.
 
 ## Failures found and fixes applied
 
