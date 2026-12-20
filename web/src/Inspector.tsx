@@ -1,0 +1,411 @@
+import { useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  AudioLines,
+  Blend,
+  Camera,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  CodeXml,
+  Copy,
+  Eye,
+  EyeOff,
+  Image as Pic,
+  Layers3,
+  Palette,
+  Plus,
+  Save,
+  Sparkles,
+  Trash2,
+  Type,
+  Upload,
+} from "lucide-react";
+import { uid, layer, type Layer, type Scene } from "./model";
+import {
+  B,
+  Area,
+  Input,
+  F,
+  Select,
+  Num,
+  Pop,
+  Check,
+  Tip,
+  move,
+  notice,
+} from "./ui";
+import { useStudio, cameras, transitions, fonts } from "./studio";
+export function Header({
+  title,
+  children,
+}: {
+  title: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="sectionHead">
+      <h3>{title}</h3>
+      <span className="grow" />
+      {children}
+    </div>
+  );
+}
+export function LayerList() {
+  const { p, s, l, scene, select, add, change, show, confirm, assist } =
+    useStudio();
+  return (
+    <div className="stack">
+      <Header title="Layers">
+        <Pop label="Add layer" trigger={<Plus />}>
+          {(["text", "box", "circle"] as const).map((k) => (
+            <B key={k} onClick={() => add(layer(k))}>
+              Add {k}
+            </B>
+          ))}
+          <B onClick={() => show("Media")}>From media</B>
+          <B onClick={() => show("Characters")}>From characters</B>
+        </Pop>
+      </Header>
+      {!s.layers.length && <p>Add a layer to place text, shapes or artwork.</p>}
+      {s.layers
+        .map((a, i) => (
+          <div
+            key={a.id}
+            className={"row layerRow " + (l === a ? "active" : "")}
+          >
+            <B className="grow start" onClick={() => select(a.id)}>
+              {a.type === "text" ? <Type /> : <Pic />}
+              <span className="truncate">{a.name}</span>
+            </B>
+            <B
+              tip={a.hidden ? "Show layer" : "Hide layer"}
+              onClick={() => change({ hidden: !a.hidden }, a.id)}
+            >
+              {a.hidden ? <EyeOff /> : <Eye />}
+            </B>
+            <B
+              tip="Raise layer"
+              disabled={i === s.layers.length - 1}
+              onClick={() => scene({ layers: move(s.layers, i, i + 1) })}
+            >
+              <ArrowUp />
+            </B>
+            <B
+              tip="Lower layer"
+              disabled={!i}
+              onClick={() => scene({ layers: move(s.layers, i, i - 1) })}
+            >
+              <ArrowDown />
+            </B>
+          </div>
+        ))
+        .reverse()}
+      {l && (
+        <>
+          <hr />
+          <Header title="Layer properties">
+            <B
+              tip="Edit layer JSON"
+              onClick={() => assist({ group: "layers", id: l.id }, true)}
+            >
+              <CodeXml />
+            </B>
+            <B
+              tip="Duplicate layer"
+              onClick={() =>
+                add({
+                  ...l,
+                  id: uid(),
+                  name: l.name + " copy",
+                  x: Math.min(100, l.x + 3),
+                })
+              }
+            >
+              <Copy />
+            </B>
+            <B
+              tip="Delete layer"
+              onClick={() =>
+                confirm("Delete " + l.name + "?", () => {
+                  scene({ layers: s.layers.filter((a) => a !== l) });
+                  select("");
+                })
+              }
+            >
+              <Trash2 />
+            </B>
+          </Header>
+          <Input
+            label="Layer name"
+            value={l.name}
+            set={(name) => change({ name })}
+          />
+          {l.type === "text" && (
+            <>
+              <Area
+                label="Text"
+                value={l.text}
+                set={(text) => change({ text })}
+                rows={2}
+              />
+              <Select
+                label="Font"
+                value={l.font}
+                options={fonts}
+                set={(font) => change({ font })}
+              />
+            </>
+          )}
+          {["text", "circle", "box"].includes(l.type) ? (
+            <Input
+              label="Color"
+              value={l.color}
+              type="color"
+              set={(color) => change({ color })}
+            />
+          ) : (
+            <B className="bordered" onClick={() => show("Media")}>
+              Replace from media
+            </B>
+          )}
+          <div className="pair">
+            {(["x", "y", "size", "rotation", "opacity"] as const).map((k) => (
+              <Num
+                key={k}
+                label={k[0].toUpperCase() + k.slice(1)}
+                value={l[k]}
+                set={(v) => change({ [k]: v })}
+                min={k === "rotation" ? -360 : k === "size" ? 0.1 : 0}
+                max={
+                  k === "opacity"
+                    ? 1
+                    : k === "rotation"
+                      ? 360
+                      : k === "size"
+                        ? 300
+                        : 100
+                }
+                step={k === "opacity" ? 0.05 : 1}
+              />
+            ))}
+          </div>
+          {(["motion", "effect"] as const).map((k) => (
+            <Select
+              key={k}
+              label={k === "motion" ? "Animation" : "Effect"}
+              value={l[k]}
+              options={[
+                ["", "None"],
+                ...p.presets
+                  .filter((a) => a.kind === k)
+                  .map((a) => [a.id, a.name] as [string, string]),
+              ]}
+              set={(v) => change({ [k]: v })}
+            />
+          ))}
+          <B
+            className="bordered"
+            onClick={() => assist({ group: "layers", id: l.id })}
+          >
+            <Sparkles /> Assist with layer
+          </B>
+        </>
+      )}
+    </div>
+  );
+}
+export function Inspector() {
+  const { p, s, l, i, scene, edit, assist, select, show, upload, open } =
+    useStudio();
+  const [layers, tab] = useState(false);
+  const visible = !!l || layers;
+  const style = p.styles.find((a) => a.id === s.style);
+  function styleScene(id: string) {
+    const a = p.styles.find((u) => u.id === id);
+    scene(
+      a
+        ? {
+            style: id,
+            background: a.background,
+            layers: s.layers.map((t) =>
+              t.type === "text" ? { ...t, font: a.font } : t,
+            ),
+          }
+        : { style: "" },
+    );
+  }
+  return (
+    <aside className="inspector">
+      <div className="tabs">
+        <B
+          className={!visible ? "current" : ""}
+          onClick={() => {
+            select("");
+            tab(false);
+          }}
+        >
+          Scene
+        </B>
+        <B className={visible ? "current" : ""} onClick={() => tab(true)}>
+          Layers <small>{s.layers.length}</small>
+        </B>
+        <span className="grow" />
+        <B tip="Edit JSON" onClick={() => assist(undefined, true)}>
+          <CodeXml />
+        </B>
+      </div>
+      <div className="scroll pad" key={s.id}>
+        {visible ? (
+          <LayerList />
+        ) : (
+          <div className="stack">
+            <Header title={"Scene " + String(i + 1).padStart(2, "0")}>
+              <B
+                tip="Save as template"
+                onClick={() => {
+                  edit({ templates: [...p.templates, cloneScene(s)] });
+                  notice("Saved to scene templates");
+                }}
+              >
+                <Save />
+              </B>
+            </Header>
+            <Input
+              label="Name"
+              value={s.name}
+              set={(name) => scene({ name })}
+            />
+            <div className="setting">
+              <span>
+                <Clock3 /> Duration
+              </span>
+              <Num
+                label="Duration"
+                value={s.duration}
+                set={(duration) => scene({ duration })}
+                min={0.5}
+                max={300}
+                unit="s"
+              />
+            </div>
+            <hr />
+            <Header title="Appearance" />
+            <div className="setting">
+              <span>
+                <Palette /> Art style
+              </span>
+              <select
+                aria-label="Art style"
+                value={style?.id ?? ""}
+                onChange={(e) => styleScene(e.target.value)}
+              >
+                <option value="">Custom</option>
+                {p.styles.map((a) => (
+                  <option value={a.id} key={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <F label="Background">
+              <div className="bgPick">
+                <div
+                  className="bgSample"
+                  style={{
+                    background: s.background.startsWith("#")
+                      ? s.background
+                      : 'url("' + s.background + '") center / cover',
+                  }}
+                />
+                <B className="grow" onClick={() => show("Media")}>
+                  Change
+                </B>
+                <Pop label="Background options" trigger={<ChevronDown />}>
+                  <B
+                    onClick={() =>
+                      upload((a) => {
+                        if (a.kind === "image")
+                          scene({ background: a.src, style: "" });
+                        else notice("Choose a still image");
+                      })
+                    }
+                  >
+                    <Upload /> Upload image
+                  </B>
+                  <B
+                    onClick={() => scene({ background: "#323248", style: "" })}
+                  >
+                    Use solid color
+                  </B>
+                  <B onClick={() => show("Styles")}>Browse styles</B>
+                </Pop>
+              </div>
+              {s.background.startsWith("#") && (
+                <input
+                  type="color"
+                  aria-label="Background color"
+                  value={s.background}
+                  onChange={(e) => scene({ background: e.target.value })}
+                />
+              )}
+            </F>
+            <hr />
+            <Header title="Motion" />
+            <div className="setting">
+              <span>
+                <Camera /> Camera
+              </span>
+              <Select
+                label="Camera"
+                options={cameras}
+                value={s.camera}
+                set={(camera) => scene({ camera })}
+              />
+            </div>
+            <div className="setting">
+              <span>
+                <Blend /> Transition
+              </span>
+              <Select
+                label="Transition"
+                options={transitions}
+                value={s.transition}
+                set={(transition) => scene({ transition })}
+              />
+            </div>
+            <hr />
+            <Header title="Scene prompt">
+              <B
+                className="accent"
+                tip="AI Assist for scene"
+                onClick={() => assist({ group: "scenes", id: s.id })}
+              >
+                <Sparkles />
+              </B>
+            </Header>
+            <textarea
+              rows={4}
+              aria-label="Scene prompt"
+              placeholder="Describe the composition and movement…"
+              value={s.prompt}
+              onChange={(e) => scene({ prompt: e.target.value })}
+            />
+            <B className="bordered" onClick={() => show("Audio")}>
+              <AudioLines /> Voice & captions <ChevronRight />
+            </B>
+            <B onClick={() => open("settings")}>Project settings</B>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+export function cloneScene(s: Scene): Scene {
+  return {
+    ...structuredClone(s),
+    id: uid(),
+    layers: s.layers.map((a) => ({ ...a, id: uid() })),
+  };
+}
