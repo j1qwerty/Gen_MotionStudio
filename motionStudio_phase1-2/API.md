@@ -1,6 +1,6 @@
 # MotionStudio API and agent CLI
 
-MotionStudio exposes a local HTTP API at `http://127.0.0.1:8877` and a command line client at `python -m api.cli`. Run commands from the `MotionStudio` directory with its `.venv` active (or invoke `.venv/Scripts/python.exe -m api.cli ...`). The CLI uses HTTPX against the running app; it does not read or write the SQLite database directly.
+MotionStudio exposes a local HTTP API at `http://127.0.0.1:8877` and a command line client at `python -m api.cli`. Run commands from this project directory with the shared `E:\GenAI\.venv` active (or invoke `..\..\.venv\Scripts\python.exe -m api.cli ...`). The CLI uses HTTPX against the running app; it does not read or write the SQLite database directly.
 
 ## Start the app
 

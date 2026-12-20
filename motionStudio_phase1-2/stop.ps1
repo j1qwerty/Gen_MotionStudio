@@ -4,7 +4,7 @@ $port = Get-NetTCPConnection -LocalPort 8877 -State Listen -ErrorAction Silently
 if (-not $port) { Write-Host 'MotionStudio is already stopped.'; return }
 $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($port.OwningProcess)"
 $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($owner.ParentProcessId)"
-$python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+$python = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) '.venv\Scripts\python.exe'
 if (($owner.ExecutablePath -ne $python -and $parent.ExecutablePath -ne $python) -or
     $owner.CommandLine -notmatch '(launch\.py|api\.cli serve|uvicorn api\.main:app)') {
     throw 'Port 8877 belongs to a different process. It has been left running.'

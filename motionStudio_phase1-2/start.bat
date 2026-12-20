@@ -1,9 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not exist ".venv\Scripts\python.exe" goto missing
+if not exist "..\..\.venv\Scripts\python.exe" goto missing
 if not exist "web\dist\index.html" goto missing
-".venv\Scripts\python.exe" launch.py
+"..\..\.venv\Scripts\python.exe" launch.py
 if errorlevel 1 pause
 exit /b
 :missing

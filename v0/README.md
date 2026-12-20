@@ -9,23 +9,23 @@ Double-click [start.bat](start.bat). The launcher opens [MotionStudio](http://12
 To run in a terminal instead, use PowerShell.
 
 ```powershell
-Set-Location E:\GenAI\MotionStudio
-.\.venv\Scripts\python.exe -m api.cli serve
+Set-Location E:\GenAI\MotionStudio\v0
+..\..\.venv\Scripts\python.exe -m api.cli serve
 ```
 
 Open <http://127.0.0.1:8877>. Press **Ctrl+C** in that terminal to stop. The page uses the built frontend, so only one process is needed for normal use.
 
 ## First setup or rebuild
 
-Use Windows, Python 3.12, Node 22 with npm, and FFmpeg with H.264 and AAC. The renderer points to `E:\programs\ffmpeg\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe`. If FFmpeg moves, update `FFMPEG` in [api/renderer.py](api/renderer.py). Keep ffprobe beside it for media tests. Windows speech uses installed System.Speech desktop voices. The app uses Georgia, Arial and Impact from Windows Fonts.
+Use Windows, Python 3.12, Node 22 with pnpm, and FFmpeg with H.264 and AAC. The renderer points to `E:\programs\ffmpeg\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe`. If FFmpeg moves, update `FFMPEG` in [api/renderer.py](api/renderer.py). Keep ffprobe beside it for media tests. Windows speech uses installed System.Speech desktop voices. The app uses Georgia, Arial and Impact from Windows Fonts.
 
 ```powershell
-Set-Location E:\GenAI\MotionStudio
+Set-Location E:\GenAI\MotionStudio\v0
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 .\start.bat
 ```
 
-Setup creates a project-local Python environment, installs pinned Python dependencies and locked npm dependencies, builds the frontend, and checks the FFmpeg executable. Internet access is needed to fetch missing packages. Running the editor needs no provider credentials.
+Setup uses the shared `E:\GenAI\.venv` Python environment, installs pinned Python dependencies, installs frontend dependencies with pnpm from `web\pnpm-lock.yaml`, builds the frontend, and checks the FFmpeg executable. Both `MotionStudio\v0` and `MotionStudio\motionStudio_phase1-2` use the shared Python environment and pnpm. Internet access is needed to fetch missing packages. Running the editor needs no provider credentials.
 
 ## Make a first video
 
@@ -72,20 +72,20 @@ Changes autosave to SQLite. Undo history is kept in the current editor session. 
 Run the API in one terminal from the project root. Open a second terminal for Vite. Vite proxies API and uploaded files to port 8877.
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8877 --reload
+..\..\.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8877 --reload
 ```
 
 ```powershell
-npm.cmd --prefix web run dev
+pnpm --dir web run dev
 ```
 
 Visit <http://127.0.0.1:5173>. After frontend edits, rebuild before using the single-server launcher.
 
 ```powershell
-npm.cmd --prefix web run build
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m api.cli health
-.\.venv\Scripts\python.exe -m api.cli validate api\example.json
+pnpm --dir web run build
+..\..\.venv\Scripts\python.exe -m unittest discover -s tests -v
+..\..\.venv\Scripts\python.exe -m api.cli health
+..\..\.venv\Scripts\python.exe -m api.cli validate api\example.json
 ```
 
 The API tests use temporary databases. The renderer tests require the FFmpeg tools above. Run the optional browser smoke check against a running server with the sample project open and Chrome installed using `cd web` followed by `node smoke.mjs`. The browser test saves screenshots in `data\`. [create_demo.py](create_demo.py) regenerates the supplied artwork, music and example JSON. It overwrites those source files and leaves saved project records alone.

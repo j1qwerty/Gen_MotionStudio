@@ -11,9 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 class RendererContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.py = ROOT / '.venv' / 'Scripts' / 'python.exe'
+        cls.py = ROOT.parents[1] / '.venv' / 'Scripts' / 'python.exe'
         cls.ffmpeg = Path(r'E:\programs\ffmpeg\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe')
-        cls.ffprobe = cls.ffmpeg.with_name('ffprobe.exe')
+        import shutil as _sh; cls.ffprobe = Path(_sh.which('ffprobe') or str(cls.ffmpeg.with_name('ffprobe.exe')))
 
     def setUp(self):
         if not self.py.exists(): self.skipTest('project venv unavailable')
