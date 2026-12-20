@@ -1,3 +1,24 @@
+our app is on [motionStudio_phase5_with_tests](directory;file:///e:/GenAI/MotionStudio/motionStudio_phase5_with_tests) 
+the api works and ive tested with tests also
+
+the thing the UI, it sucks completely 
+we need to create the new UI from scratch after understanding the requirements from reading relevant files , most important file is [studio-prompt.md](file;file:///e:/GenAI/MotionStudio/motionStudio_phase5_with_tests/docs/studio-prompt.md) i used this to create the app
+
+so create the ui in the web-astra folder inside same [motionStudio_phase5_with_tests](directory;file:///e:/GenAI/MotionStudio/motionStudio_phase5_with_tests) use pnpm to install etc
+
+make sure to focus on MOTION GRAPHICS USING CODE MODE AS ITS THE CORE OF APP AND WE WILL USE THIS MOTION GRAPHICS CODE FOR GENERATING ALL VISUAL ELEMENTS LIKE ANIMATIONS CHARACTERS SCENES BG EFFECTS ETC 
+
+MAKE SURE WE CAN PREVIEW ALL THINGS IN THIS MODE ALSO 
+FOR EACH THINGS IT HAS ITS OWN TAB WHICH HAS COMLETE UI FOR IT , LIKE FOR CHARACTERS WHEN WE OPEN THE CHARACTER TAB THE WHOLE UI IS RELATED TO CHARACTER LIKE SEE ALL CHARACTERS ,  CREATING EDITING CHARACTER , BOTH USING AI, CODEX,ANTIGRAVITY OR OPENCODE CLI, OR API KEY IN AI ASSISTED MODE
+OR WITH CODE AND SEE PREVIEW AND EDIT CODE AND SAVE ETC 
+ALSO SHOWS PROMPT WITH ALL THINGS SELECTED ETC AND EDIT PROMPT ALSO ETC
+COMPREHENSIVE APP SO THESE FEATURES WORK FOR ALL TABS FOR ALL ELEMENTS
+
+BY DEFAULT OPEN THE STUDIO PAGE WHERE WE CAN INSERT ALL KINDS OF THINGS AND EDIT ETC LIKE VIDEO EDITING SOFTWARE , BUT HERE THE ELEMENTS ARE CODE FORMATS , ETC 
+WE ALSO HAVE THE AUTOMATED MODE AND WHOLE VIDEO AUTOMATION MODE , AND FOR EACH PAGE ALSO FOR SPECIFIC ELEMENTS 
+
+UNDERSTAND FULL PICTURE THEN CREATE THE UI 
+
 # MotionStudio — studio-prompt.md
 
 **Type:** Software Requirements Specification (SRS) and Prompt Guide.

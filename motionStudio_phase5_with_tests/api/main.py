@@ -58,7 +58,7 @@ app.add_middleware(
 async def local_request(request: Request, call_next):
     origin = request.headers.get("origin")
     if origin and not re.fullmatch(
-        r"http://(127[.]0[.]0[.]1|localhost):(4174|5173|8877)", origin
+        r"http://(127[.]0[.]0[.]1|localhost):(4174|4175|5173|5175|8877)", origin
     ):
         return JSONResponse(
             {"detail": "Only the local editor can make browser requests."},
