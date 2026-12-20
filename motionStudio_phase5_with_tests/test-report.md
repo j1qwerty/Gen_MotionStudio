@@ -10,7 +10,7 @@ Node/pnpm: Node 22, pnpm 12.10.1
 
 | Check | Result | Details |
 |---|---|---|
-| Full Python suite (`pnpm test`) | **PASS** | 41 passed, 3 opt-in live tool tests skipped, 0 failed; 15 deprecation warnings. |
+| Full Python suite (`pnpm test`) | **PASS** | 42 passed, 3 opt-in live tool tests skipped, 0 failed; 19 deprecation warnings. |
 | Live app-tool integrations (`pnpm test:live-tools`) | **PASS** | 3 passed. Real OpenCode, Codex, and Antigravity CLIs were called through `/api/tools/list` and `/api/ai/generate`; OpenCode model refresh also passed. |
 | Phase 1 (`pnpm test:phase1`) | **PASS** | 9 passed. |
 | Phase 2 (`pnpm test:phase2`) | **PASS** | 6 passed. |
@@ -19,7 +19,7 @@ Node/pnpm: Node 22, pnpm 12.10.1
 | Phase 5 (`pnpm test:phase5`) | **PASS** | 15 passed. |
 | TypeScript (`pnpm check`) | **PASS** | `tsc --noEmit`. |
 | Frontend build (`pnpm build`) | **PASS** | Main app and preview bundles built. |
-| Browser smoke (`pnpm smoke`) | **PASS** | Chrome opened the editor, switched scenes/panels, generated a prompt, previewed/reset a patch, and checked export readiness. No browser console or page errors. |
+| Browser smoke (`pnpm smoke`) | **PASS** | Run against production preview at port 4174. Chrome opened all eight left navigation sections in Code mode, confirmed the live canvas, saved through the API, previewed/reset a patch, and checked export readiness. No browser console or page errors. |
 | `pnpm dev` stack | **PASS** | API health returned FFmpeg available; Vite returned HTTP 200. |
 | `pnpm start` stack | **PASS** | API health returned FFmpeg available; React preview returned HTTP 200 on port 4174. |
 
@@ -50,6 +50,8 @@ The first full test run had five failures. All were reproduced, fixed, and verif
 1. **Three render paths passed `WindowsPath` to Skia.** `skia.Typeface.MakeFromFile` expects a string path, so Windows raised a `TypeError` while rendering text. The renderer now converts the path with `str(path)` before calling Skia.
 2. **One render test could not find ffprobe.** FFmpeg is installed outside PATH at `E:\programs\ffmpeg\ffmpeg-9.1-essentials_build\bin`; `test_program.py` assumed `ffprobe` was on PATH. It now falls back to `ffprobe.exe` beside the renderer's configured FFmpeg executable.
 3. **One custom-tool test lost Windows path separators.** POSIX `shlex` treated backslashes in `D:\...` paths as escape characters, making the executable path nonexistent. The argument splitter now disables backslash escaping on Windows while retaining quote grouping.
+4. **Production preview saves were rejected.** The local-origin guard and CORS configuration allowed ports 5173 and 8877 but omitted the production preview port 4174. Both now allow 4174, with a regression test confirming the preview origin can call the API.
+5. **Code mode hid its navigation panels and canvas preview.** It replaced the standard panels, inspector, timeline, and stage while leaving the navigation buttons visible. Code mode now renders the regular panels and timeline with the editable project element list and live scene preview.
 
 The browser smoke test also had stale selectors: it targeted an inaccessible nested dialog button by role, chose an ambiguous `Code` button, expected plural “changes” for a singular patch, and assumed a fixed scene ID after reset. The smoke test now scopes controls to the workspace, selects the navigation Code button explicitly, matches the current status wording, and verifies the temporary patch text is gone after Reset.
 

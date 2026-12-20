@@ -643,9 +643,19 @@ function Editor({
             <VideoMode />
           </Suspense>
         ) : mode === "code" ? (
-          <Suspense fallback={<div className="toast">Opening code mode…</div>}>
-            <CodeMode />
-          </Suspense>
+          <>
+            <Panels />
+            <Suspense fallback={<div className="toast">Opening code mode…</div>}>
+              <CodeMode
+                loop={loop}
+                toggle={() => repeat(!loop)}
+                muted={muted}
+                mute={() => mute(!muted)}
+              />
+            </Suspense>
+            <Inspector />
+            <Timeline />
+          </>
         ) : (
           <>
             <Panels />

@@ -1,11 +1,21 @@
 import { useMemo } from "react";
-import { CodeXml, FileText } from "lucide-react";
+import { CodeXml } from "lucide-react";
 import { useStudio } from "./studio";
 import { B } from "./ui";
-import { Library } from "./Library";
+import { Stage } from "./Timeline";
 
 /** Code motion graphics mode (REQ MODE-2): every element is authored through code. */
-export default function CodeMode() {
+export default function CodeMode({
+  loop,
+  toggle,
+  muted,
+  mute,
+}: {
+  loop: boolean;
+  toggle: () => void;
+  muted: boolean;
+  mute: () => void;
+}) {
   const { p, s, assist, i } = useStudio();
   const codeEntries = useMemo(() => {
     const entries: { label: string; scope: any }[] = [
@@ -28,9 +38,7 @@ export default function CodeMode() {
       <header className="modeHead">
         <div>
           <h2>Code motion graphics mode</h2>
-          <p className="muted">
-            Create, edit, duplicate, version and delete every element through sandboxed motion code with live preview.
-          </p>
+          <p className="muted">Edit project code and preview the current scene here.</p>
         </div>
       </header>
       <div className="codeGrid">
@@ -47,12 +55,12 @@ export default function CodeMode() {
           </p>
           <h3>Library</h3>
           <p className="muted small">
-            The library below holds all built-in and user elements. Every card can be placed into the project, edited
-            as code, versioned, and its prompt copied for any external agent.
+            Open Library in the left navigation to browse built-in and user elements, add them to the project, or edit
+            their code and versions.
           </p>
         </aside>
-        <section className="codeLibrary">
-          <Library variant="page" />
+        <section className="codePreview" aria-label="Live scene preview">
+          <Stage loop={loop} toggle={toggle} muted={muted} mute={mute} />
         </section>
       </div>
     </div>

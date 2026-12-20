@@ -45,6 +45,14 @@ class ApiContractTests(unittest.TestCase):
         source['scenes'][0]['style']=''
         return source
 
+    def test_built_preview_origin_can_call_local_api(self):
+        response = self.client.get(
+            '/api/projects', headers={'Origin': 'http://127.0.0.1:4174'})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(
+            response.headers.get('access-control-allow-origin'),
+            'http://127.0.0.1:4174')
+
     def test_project_crud_revision_asset_upload_and_validation(self):
         p=self.project()
         r=self.client.post('/api/projects',json=p); self.assertEqual(r.status_code,200,r.text)

@@ -1807,14 +1807,16 @@ details > summary {
 .modeTab:hover{background:var(--hover)}
 .modeTab.current{background:var(--accent);color:#fff}
 .modePage{overflow:auto;padding:18px 22px;flex:1;display:flex;flex-direction:column;min-height:0}
+.modePage.codeMode{grid-area:mid}
 .modeHead{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
 .modeHead h2{margin:0 0 4px}
 .modeHead p{margin:0}
-.codeGrid{display:grid;grid-template-columns:minmax(230px,300px) 1fr;gap:16px;flex:1;min-height:0;overflow:auto}
+.codeGrid{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:16px;flex:1;min-height:0;overflow:hidden}
 .codeProjectList{overflow:auto;border-right:1px solid var(--line);padding-right:12px}
 .codeEntry{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:8px;padding:7px 9px;color:var(--fg);cursor:pointer;font-size:13px}
 .codeEntry:hover{background:var(--hover);border-color:var(--line)}
-.codeLibrary{overflow:auto;min-height:0}
+.codePreview{min-width:0;min-height:0;overflow:hidden;display:flex}
+.codePreview>.stage{flex:1;min-width:0;min-height:0}
 .videoGrid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:18px;flex:1;min-height:0;overflow:auto}
 .videoLeft{border-right:1px solid var(--line);padding-right:14px}
 .videoRight{min-width:0}

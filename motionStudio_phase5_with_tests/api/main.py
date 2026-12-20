@@ -41,6 +41,8 @@ app.add_middleware(
     allow_origins=[
         "http://127.0.0.1:5173",
         "http://localhost:5173",
+        "http://127.0.0.1:4174",
+        "http://localhost:4174",
         "http://127.0.0.1:8877",
         "http://localhost:8877",
     ],
@@ -56,7 +58,7 @@ app.add_middleware(
 async def local_request(request: Request, call_next):
     origin = request.headers.get("origin")
     if origin and not re.fullmatch(
-        r"http://(127[.]0[.]0[.]1|localhost):(5173|8877)", origin
+        r"http://(127[.]0[.]0[.]1|localhost):(4174|5173|8877)", origin
     ):
         return JSONResponse(
             {"detail": "Only the local editor can make browser requests."},
