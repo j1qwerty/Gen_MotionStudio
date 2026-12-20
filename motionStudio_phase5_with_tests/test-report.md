@@ -22,6 +22,22 @@ Node/pnpm: Node 22, pnpm 12.10.1
 | `pnpm dev` stack | **PASS** | API health returned FFmpeg available; Vite returned HTTP 200. |
 | `pnpm start` stack | **PASS** | API health returned FFmpeg available; React preview returned HTTP 200 on port 4174. |
 
+## CLI, API, and live model checks
+
+The automated suite includes API tests in `tests/test_api.py` and command-line tests in `tests/test_cli.py`. `tests/test_tools.py` covers tool configuration, model management, and output parsing, but mocks subprocess calls. It does not authenticate with external providers or make live model requests.
+
+Live CLI checks completed after the automated suite:
+
+| Check | Result | Details |
+|---|---|---|
+| OpenCode CLI | **PASS** | OpenCode v2.0.22 authenticated. The current free DeepSeek model, `opencode/deepseek-v4.1-flash-free`, returned `OK`. |
+| Antigravity CLI | **PASS** | Installed CLI v1.6.1 and authenticated. `agy models` listed 8 variants across Gemini Helium and Gemini Hydrogen. All 8 returned `OK` to a short prompt. |
+| Antigravity allowance | **PASS** | `agy usage` reported 28% weekly and 99% five-hour model allowance remaining after the checks. |
+| Codex CLI | **PASS** | Codex CLI v0.179.0-alpha.5.1 is signed in with ChatGPT auth. Its catalog lists 13 models, including `gpt-6-luna`. A one-word response test with Luna at low reasoning returned `OK`. |
+| Codex subscription tier | **Not exposed by CLI** | The CLI reports login state and model catalog but no plan name or remaining subscription quota. No subscription tier is inferred from the successful auth check. |
+
+These provider checks are live smoke tests and are separate from `pnpm test`. They confirm basic access and response generation, not model quality or every model capability.
+
 ## Failures found and fixes applied
 
 The first full test run had five failures. All were reproduced, fixed, and verified by the final green run.
