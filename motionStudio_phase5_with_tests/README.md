@@ -4,28 +4,28 @@ A local motion editor for Windows. Build a film from scenes, animate text and ar
 
 ## Start on this PC
 
-Double-click [start.bat](start.bat). The launcher opens [MotionStudio](http://127.0.0.1:8877) and reuses the local server if it is already running. Double-click [stop.bat](stop.bat) to stop it after exports finish.
+The latest release is `motionStudio_phase5_with_tests`. Run `pnpm dev` from this folder to start the API and React development server together, or `pnpm start` to start the API and built React preview together. Stop either command with Ctrl+C.
 
 To run in a terminal instead, use PowerShell.
 
 ```powershell
-Set-Location E:\GenAI\MotionStudio\motionStudio_phase1-2
-..\..\.venv\Scripts\python.exe -m api.cli serve
+Set-Location E:\GenAI\MotionStudio\motionStudio_phase5_with_tests
+pnpm dev
 ```
 
-Open <http://127.0.0.1:8877>. Press **Ctrl+C** in that terminal to stop. The page uses the built frontend, so only one process is needed for normal use.
+Development UI: <http://127.0.0.1:5173>. Built preview: <http://127.0.0.1:4174>. The API is at <http://127.0.0.1:8877>.
 
 ## First setup or rebuild
 
 Use Windows, Python 3.12, Node 22 with pnpm, and FFmpeg with H.264 and AAC. The renderer points to `E:\programs\ffmpeg\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe`. If FFmpeg moves, update `FFMPEG` in [api/renderer.py](api/renderer.py). Keep ffprobe beside it for media tests. Windows speech uses installed System.Speech desktop voices. The app uses Georgia, Arial and Impact from Windows Fonts.
 
 ```powershell
-Set-Location E:\GenAI\MotionStudio\motionStudio_phase1-2
+Set-Location E:\GenAI\MotionStudio\motionStudio_phase5_with_tests
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
-.\start.bat
+pnpm dev
 ```
 
-Setup uses the shared `E:\GenAI\.venv` Python environment, installs pinned Python dependencies, installs frontend dependencies with pnpm from `web\pnpm-lock.yaml`, builds the frontend, and checks the FFmpeg executable. Both `MotionStudio\v0` and `MotionStudio\motionStudio_phase1-2` use the shared Python environment and pnpm. Internet access is needed to fetch missing packages. Running the editor needs no provider credentials.
+Setup uses the shared `E:\GenAI\.venv` Python environment, installs runtime and test Python requirements, installs frontend dependencies with pnpm from `web\pnpm-lock.yaml`, builds the frontend, and checks FFmpeg. v0, phase 1–2, and phase 5 with tests use the shared Python environment and pnpm. Internet access is needed to fetch missing packages.
 
 ## Make a first video
 
@@ -132,23 +132,24 @@ Changes autosave to SQLite. Undo history is kept in the current editor session. 
 
 ## Development
 
-Run the API in one terminal from the project root. Open a second terminal for Vite. Vite proxies API and uploaded files to port 8877.
+Run the API and React together from this folder:
 
 ```powershell
-..\..\.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8877 --reload
+pnpm dev
 ```
 
 ```powershell
-pnpm --dir web run dev
+pnpm start
 ```
 
-Visit <http://127.0.0.1:5173>. After frontend edits, rebuild before using the single-server launcher.
+`pnpm dev` uses Vite at <http://127.0.0.1:5173> and proxies API requests to port 8877. `pnpm start` serves the built React app at <http://127.0.0.1:4174> alongside the API. Build first with `pnpm build`.
 
 ```powershell
-pnpm --dir web run build
-..\..\.venv\Scripts\python.exe -m unittest discover -s tests -v
-..\..\.venv\Scripts\python.exe -m api.cli health
-..\..\.venv\Scripts\python.exe -m api.cli validate api\example.json
+pnpm check
+pnpm build
+pnpm test
+pnpm test:phases
+pnpm smoke
 ```
 
 The API tests use temporary databases. The renderer tests require the FFmpeg tools above. Run the optional browser smoke check against a running server with the sample project open and Chrome installed using `cd web` followed by `node smoke.mjs`. The browser test saves screenshots in `data\`. [create_demo.py](create_demo.py) regenerates the supplied artwork, music and example JSON. It overwrites those source files and leaves saved project records alone.

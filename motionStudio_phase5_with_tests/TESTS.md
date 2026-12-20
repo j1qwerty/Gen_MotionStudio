@@ -6,10 +6,11 @@ own. Backend tests live in `tests/` (pytest), frontend checks in `web/`
 
 ## Requirements (one-time)
 
-Backend (Python 3.11+):
+Backend (shared Python 3.12 environment):
 
 ```bash
-pip install -r api/requirements.txt
+Set-Location E:\GenAI\MotionStudio\motionStudio_phase5_with_tests
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
 The renderer tests additionally need `skia-python` (already in
@@ -19,20 +20,23 @@ self-contained. **Without skia the suite still runs green** — renderer tests
 auto-skip with a clear reason; everything else (API, AI, tools, CLI, assets)
 works without it.
 
-Frontend (Node 18+, pnpm):
-
-```bash
-cd web && pnpm install
-```
+Setup installs both runtime and test Python dependencies and the locked frontend dependencies with pnpm.
 
 ## Run everything
 
-```bash
-python -m pytest tests/ -q
+```powershell
+pnpm test
+pnpm check
+pnpm build
 ```
 
-Expected: `37 passed, 2 skipped` (skips are Windows-only narration tests on
-non-Windows machines; on Windows everything passes).
+Run all backend phase groups separately with:
+
+```powershell
+pnpm test:phases
+```
+
+`pnpm test` uses `E:\GenAI\.venv`; it does not depend on an activated shell environment.
 
 ## Run one phase
 
@@ -41,20 +45,20 @@ and (except phase 1, which is the core app) a single dedicated file:
 
 | Phase | Content (marker) | Command | File(s) |
 | --- | --- | --- | --- |
-| 1 | Core app: API, project model, engine, prompts | `python -m pytest tests/ -m phase1 -q` | `tests/test_api.py`, `tests/test_program.py`, `tests/test_renderer.py` |
-| 2 | Built-in starter assets (40 styles, 40 characters, 20 effects, 20 animations, sounds, palettes) | `python -m pytest tests/ -m phase2 -q` | `tests/test_phase2_assets.py` |
-| 3 | LLM API providers, models, per-stage defaults | `python -m pytest tests/ -m phase3 -q` | `tests/test_ai.py` |
-| 4 | Generation CLI + standalone preview | `python -m pytest tests/ -m phase4 -q` | `tests/test_cli.py` |
-| 5 | External coding-agent CLI tools (claude/codex/opencode/gemini/agy/custom) | `python -m pytest tests/ -m phase5 -q` | `tests/test_tools.py` |
+| 1 | Core app: API, project model, engine, prompts | `pnpm test:phase1` | `tests/test_api.py`, `tests/test_program.py`, `tests/test_renderer.py` |
+| 2 | Built-in starter assets | `pnpm test:phase2` | `tests/test_phase2_assets.py` |
+| 3 | LLM API providers, models, per-stage defaults | `pnpm test:phase3` | `tests/test_ai.py` |
+| 4 | Generation CLI + standalone preview | `pnpm test:phase4` | `tests/test_cli.py` |
+| 5 | External coding-agent CLI tools | `pnpm test:phase5` | `tests/test_tools.py` |
 
 Single-file equivalents (same thing, no markers needed):
 
-```bash
-python -m pytest tests/test_api.py tests/test_program.py tests/test_renderer.py -q   # phase 1
-python -m pytest tests/test_phase2_assets.py -q                                     # phase 2
-python -m pytest tests/test_ai.py -q                                                 # phase 3
-python -m pytest tests/test_cli.py -q                                                 # phase 4
-python -m pytest tests/test_tools.py -q                                               # phase 5
+```powershell
+pnpm test:phase1
+pnpm test:phase2
+pnpm test:phase3
+pnpm test:phase4
+pnpm test:phase5
 ```
 
 The phase → file mapping is defined in `tests/conftest.py`
@@ -97,10 +101,9 @@ installed.
 
 ## Frontend checks
 
-```bash
-cd web
-pnpm check    # tsc --noEmit (types)
-pnpm build    # tsc --noEmit && vite build (main + preview bundles)
+```powershell
+pnpm check
+pnpm build
 ```
 
 ## Browser smoke test (optional, needs a built frontend + running API)
@@ -109,11 +112,11 @@ pnpm build    # tsc --noEmit && vite build (main + preview bundles)
 `http://127.0.0.1:8877`: opens the demo project, walks panels, generates an
 AI prompt, edits code, previews a patch, exports. Run it with the app up:
 
-```bash
-# terminal 1: API + built frontend
-cd api && python main.py            # or: uvicorn api.main:app --port 8877
+```powershell
+# terminal 1: API + React development server
+pnpm dev
 # terminal 2:
-cd web && node smoke.mjs
+pnpm smoke
 ```
 
 It needs Google Chrome installed (playwright-core uses the system Chrome).

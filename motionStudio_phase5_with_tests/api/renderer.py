@@ -114,7 +114,7 @@ def _color(v, alpha=255):
 def _font(name, size):
     path = FONT_PATHS.get(name, FONT_PATHS["Georgia"])
     face = (
-        skia.Typeface.MakeFromFile(path)
+        skia.Typeface.MakeFromFile(str(path))
         if Path(path).exists()
         else skia.Typeface.MakeDefault()
     )

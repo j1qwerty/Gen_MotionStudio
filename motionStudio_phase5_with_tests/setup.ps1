@@ -7,7 +7,7 @@ try {
         python -m venv (Join-Path $repoRoot '.venv')
         if ($LASTEXITCODE) { throw 'Could not create the Python virtual environment.' }
     }
-    & $python -m pip install --disable-pip-version-check -r api\requirements.txt
+    & $python -m pip install --disable-pip-version-check -r api\requirements-dev.txt
     if ($LASTEXITCODE) { throw 'Python dependency setup failed.' }
     pnpm --dir web install --frozen-lockfile --allow-build=esbuild
     if ($LASTEXITCODE) { throw 'Web dependency setup failed.' }
@@ -15,6 +15,6 @@ try {
     if ($LASTEXITCODE) { throw 'Web build failed.' }
     & $python -c "from api.renderer import available, FFMPEG; print('FFmpeg:', FFMPEG); assert available(), 'Check the FFmpeg path in api/renderer.py'"
     if ($LASTEXITCODE) { throw 'FFmpeg check failed.' }
-    Write-Host 'Ready. Run .\start.bat to open MotionStudio.'
+    Write-Host 'Ready. Run pnpm dev for API + React development, or pnpm start for the built app.'
 } finally { Pop-Location }
 

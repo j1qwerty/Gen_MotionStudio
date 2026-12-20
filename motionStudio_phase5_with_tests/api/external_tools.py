@@ -100,7 +100,12 @@ def _split_args(text: str) -> list[str]:
     whitespace splitting rather than raising.
     """
     try:
-        return shlex.split(text or "")
+        lexer = shlex.shlex(text or "", posix=True)
+        lexer.whitespace_split = True
+        if os.name == "nt":
+            # Windows paths use backslashes as separators, not shell escapes.
+            lexer.escape = ""
+        return list(lexer)
     except ValueError:
         return [s for s in (text or "").split() if s]
 

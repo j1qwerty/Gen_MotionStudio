@@ -70,7 +70,8 @@ class ProgramTests(unittest.TestCase):
             render(project,'',out,lambda n,m: None,lambda: False)
             video=out/'final.mp4'
             self.assertTrue(video.is_file())
-            ffprobe=Path(__import__('shutil').which('ffprobe') or 'ffprobe')
+            from api.renderer import FFMPEG
+            ffprobe=Path(__import__('shutil').which('ffprobe') or str(FFMPEG.with_name('ffprobe.exe')))
             result=subprocess.run([str(ffprobe),'-v','error','-show_entries','format=duration','-show_entries','stream=codec_type,width,height','-of','json',str(video)],capture_output=True,text=True,check=True)
             probe=json.loads(result.stdout)
             self.assertTrue(any(s.get('codec_type')=='video' and s.get('width')==640 and s.get('height')==360 for s in probe['streams']),probe)
@@ -93,7 +94,8 @@ class ProgramTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='motionstudio-custom-') as td:
             out=Path(td)/'render'
             render(project,scene['id'],out,lambda n,m:None,lambda:False)
-            ffprobe=Path(__import__('shutil').which('ffprobe') or 'ffprobe')
+            from api.renderer import FFMPEG
+            ffprobe=Path(__import__('shutil').which('ffprobe') or str(FFMPEG.with_name('ffprobe.exe')))
             probe=json.loads(subprocess.run([str(ffprobe),'-v','error','-show_entries','stream=codec_type','-of','json',str(out/'final.mp4')],capture_output=True,text=True,check=True).stdout)
             self.assertTrue(any(s.get('codec_type')=='audio' for s in probe['streams']),probe)
 
