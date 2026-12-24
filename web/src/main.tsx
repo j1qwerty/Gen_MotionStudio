@@ -39,9 +39,17 @@ import {
   PanelLeft,
   Layers3,
   Library as LibraryIcon,
+  CalendarDays,
+  Mic2,
+  Blocks,
+  ExternalLink,
+  Box,
+  Bone,
+  Captions,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./planner.css";
 import { api, notice, Toast, B, Modal, send, pick } from "./ui";
 import {
   type Project,
@@ -57,18 +65,25 @@ import { Store, type Studio, type Scope } from "./studio";
 import { Stage, Timeline } from "./Timeline";
 import { Inspector, cloneScene } from "./Inspector";
 import { Panels } from "./Panels";
+import { Library as LibraryPanel } from "./Library";
 import { Dialogs, applyTheme } from "./Dialogs";
-const MotionLab=lazy(()=>import("./MotionLab"));
+const MotionLab = lazy(() => import("./MotionLab"));
+const Planner = lazy(() => import("./Planner"));
+const VoicePanel = lazy(() => import("./VoicePanel"));
+const HyperFrames = lazy(() => import("./HyperFrames"));
+const ModelStage = lazy(() => import("./ModelStage"));
+const RigLab = lazy(() => import("./RigLab"));
+const Transcribe = lazy(() => import("./Transcribe"));
 const Workspace = lazy(() => import("./Workspace"));
 const CodeMode = lazy(() => import("./CodeMode"));
 const VideoMode = lazy(() => import("./VideoMode"));
-const LibraryPanel = lazy(() => import("./Library").then((m) => ({ default: m.Library })));
 applyTheme();
 matchMedia("(prefers-color-scheme: light)").addEventListener(
   "change",
   applyTheme,
 );
 const nav = [
+  ["Library", LibraryIcon],
   ["Scenes", Clapperboard],
   ["Media", Picture],
   ["Text", Type],
@@ -76,12 +91,11 @@ const nav = [
   ["Characters", UsersRound],
   ["Motion", WandSparkles],
   ["Audio", AudioLines],
-  ["Library", LibraryIcon],
 ] as const;
 const tourSteps = [
   [
-    "Start with a scene",
-    "Choose a thumbnail, or drag scenes into a new order.",
+    "Start from the library",
+    "Import media or choose a reusable element. Open Plan to write a script, add stories, or schedule generation.",
   ],
   [
     "Edit the composition",
@@ -150,7 +164,8 @@ function Editor({
     [assets, media] = useState<Asset[]>([]),
     [jobs, queue] = useState<Job[]>([]),
     [health, ready] = useState({ ffmpeg: false, voices: [] as string[] });
-  const [panel, pane] = useState("Scenes"),
+  const [workspace, view] = useState<"edit" | "plan" | "skills">("edit");
+  const [panel, pane] = useState("Library"),
     [modal, dialog] = useState(""),
     [focus, setFocus] = useState(""),
     [selected, select] = useState(""),
@@ -162,7 +177,7 @@ function Editor({
     [muted, mute] = useState(false);
   const [scope, target] = useState<Scope>({ group: "project" }),
     [question, ask] = useState<{ message: string; action: () => void }>();
-  const [solo,setSolo]=useState("");
+  const [solo, setSolo] = useState("");
   const [status, saved] = useState("Saved"),
     [failure, fail] = useState("");
   const last = useRef(initial),
@@ -197,6 +212,7 @@ function Editor({
     dialog(v);
   };
   function show(v: string) {
+    view("edit");
     pane(v);
     drawer("panel");
     setFocus("");
@@ -211,6 +227,51 @@ function Editor({
   const edit: Studio["edit"] = (patch, merge) => {
     const base = current.current,
       next = { ...base, ...patch };
+    if (
+      (patch.audio || patch.scenes) &&
+      !patch.captionCues &&
+      base.captionCues?.length
+    ) {
+      const shifts = new Map<string, number>();
+      const absolute = (doc: Project, c: Project["audio"][number]) =>
+        c.start +
+        (c.scene
+          ? startOf(
+              doc,
+              Math.max(
+                0,
+                doc.scenes.findIndex((a) => a.id === c.scene),
+              ),
+            )
+          : 0);
+      for (const a of base.audio) {
+        if (!a.src) continue;
+        const b = next.audio.find((x) => x.id === a.id && x.src === a.src);
+        if (b) shifts.set(a.src, absolute(next, b) - absolute(base, a));
+      }
+      const removed = new Set(
+        base.audio
+          .filter((a) => a.src && !next.audio.some((b) => b.src === a.src))
+          .map((a) => a.src),
+      );
+      next.captionCues = base.captionCues
+        .filter((c) => !removed.has(c.audioRef))
+        .map((c) => {
+          const shift = Math.max(-c.start, shifts.get(c.audioRef) || 0);
+          if (!shift) return c;
+          return {
+            ...c,
+            start: c.start + shift,
+            end: c.end + shift,
+            words: c.words.map((w) => ({
+              ...w,
+              start: Math.max(0, w.start + shift),
+              end: Math.max(0.001, w.end + shift),
+            })),
+          };
+        })
+        .sort((a, b) => a.start - b.start);
+    }
     if (!next.scenes.length) return notice("Keep at least one scene.");
     if (
       !merge ||
@@ -274,6 +335,9 @@ function Editor({
       ? cloneScene(src)
       : {
           ...s,
+          part: "",
+          dialogue: [],
+          code: "",
           id: uid(),
           name: "Scene " + (p.scenes.length + 1),
           duration: 5,
@@ -288,7 +352,7 @@ function Editor({
     scenes.splice(at, 0, newScene);
     edit({ scenes });
     seek(startOf(p, at));
-    show("Scenes");
+    if (workspace === "edit") show("Scenes");
   }
   function confirm(message: string, action: () => void) {
     ask({ message, action });
@@ -307,7 +371,7 @@ function Editor({
     target(
       o ?? (l ? { group: "layers", id: l.id } : { group: "scenes", id: s.id }),
     );
-    open(o?.script?"python":code ? "code" : "ai");
+    open(o?.script ? "python" : code ? "code" : "assist");
   }
   const refresh = useCallback(async () => {
     const [a, b] = await Promise.all([
@@ -384,7 +448,8 @@ function Editor({
         redo.current = [];
         localStorage.lastProject = doc.id;
         seek(0);
-        pane("Scenes");
+        pane("Library");
+        drawer("");
         open("");
         saved("Saved");
         setFocus("");
@@ -455,6 +520,7 @@ function Editor({
         drawer("");
         select("");
       }
+      if (workspace !== "edit") return;
       if (
         e.code === "Space" &&
         (!(e.target as Element).closest("button") ||
@@ -481,7 +547,8 @@ function Editor({
     i,
     time,
     playing,
-    solo:p.audio.some(a=>a.id===solo)?solo:"",setSolo,
+    solo: p.audio.some((a) => a.id === solo) ? solo : "",
+    setSolo,
     play,
     seek,
     edit,
@@ -511,14 +578,29 @@ function Editor({
     ...health,
   };
   const mode: "code" | "mixed" | "video" = (p as any).mode || "mixed";
-  const setMode = (m: string) => edit({ mode: m } as any);
+  const setMode = (m: typeof mode) => {
+    view("edit");
+    drawer("");
+    play(false);
+    if (mode !== m) edit({ mode: m });
+  };
+  const goPlan = (to: "plan" | "skills") => {
+    play(false);
+    drawer("");
+    endTour();
+    view(to);
+  };
   const endTour = () => {
     localStorage.welcomed = "1";
     step(-1);
   };
   return (
     <Store.Provider value={value}>
-      <div className={"app drawer-" + tab}>
+      <div
+        className={
+          "app drawer-" + tab + (workspace !== "edit" ? " planningApp" : "")
+        }
+      >
         <header className="topbar">
           <button
             className="brand"
@@ -545,16 +627,34 @@ function Editor({
             {status}
           </B>
           <span className="divider" />
-          <div className="modeTabs" role="tablist" aria-label="Workspace mode">
-            {(["code", "mixed", "video"] as const).map((m) => (
+          <div className="modeTabs" role="group" aria-label="Workspace mode">
+            {(["mixed", "code", "video"] as const).map((m) => (
               <button
                 key={m}
-                className={"modeTab" + (mode === m ? " current" : "")}
+                aria-pressed={workspace === "edit" && mode === m}
+                className={
+                  "modeTab" +
+                  (workspace === "edit" && mode === m ? " current" : "")
+                }
                 onClick={() => setMode(m)}
               >
                 {m === "code" ? "Code" : m === "mixed" ? "Studio" : "Video"}
               </button>
             ))}
+            <button
+              className={"modeTab" + (workspace === "plan" ? " current" : "")}
+              aria-pressed={workspace === "plan"}
+              onClick={() => goPlan("plan")}
+            >
+              <CalendarDays /> Plan
+            </button>
+            <button
+              className={"modeTab" + (workspace === "skills" ? " current" : "")}
+              aria-pressed={workspace === "skills"}
+              onClick={() => goPlan("skills")}
+            >
+              <Blocks /> Skills
+            </button>
           </div>
           <span className="divider undo" />
           <B
@@ -608,77 +708,117 @@ function Editor({
             <ArrowUpFromLine /> Export
           </B>
         </header>
-        <nav>
-          {nav.map(([title, Icon]) => (
-            <B
-              key={title}
-              className={panel === title ? "active" : ""}
-              onClick={() => show(title)}
-            >
-              <Icon />
-              <span>{title}</span>
-            </B>
-          ))}
-          <B onClick={() => assist(undefined, true)}>
-            <CodeXml />
-            <span>Code</span>
-          </B>
-          <span className="grow" />
-          <B tip="Project settings" onClick={() => open("settings")}>
-            <Settings2 />
-          </B>
-          <B tip="Take the tour" onClick={() => step(0)}>
-            <CircleHelp />
-          </B>
-        </nav>
-        {tab && (
-          <button
-            className="dismiss"
-            aria-label="Close panel"
-            onClick={() => drawer("")}
-          />
-        )}
-        {mode === "video" ? (
-          <Suspense fallback={<div className="toast">Opening video mode…</div>}>
-            <VideoMode />
+        {workspace !== "edit" ? (
+          <Suspense fallback={<div className="toast">Opening planner…</div>}>
+            <Planner
+              key={p.id}
+              skills={workspace === "skills"}
+              goPlan={() => goPlan("plan")}
+              studio={() => setMode("mixed")}
+            />
           </Suspense>
-        ) : mode === "code" ? (
-          <>
-            <Panels />
-            <Suspense fallback={<div className="toast">Opening code mode…</div>}>
-              <CodeMode
-                loop={loop}
-                toggle={() => repeat(!loop)}
-                muted={muted}
-                mute={() => mute(!muted)}
-              />
-            </Suspense>
-            <Inspector />
-            <Timeline />
-          </>
         ) : (
           <>
-            <Panels />
-            <div className="middle">
-              <div className="mobilebar">
-                <B onClick={() => show(panel)}>
-                  <PanelLeft />
-                  {panel}
+            <nav>
+              {nav.map(([title, Icon]) => (
+                <B
+                  key={title}
+                  className={panel === title ? "active" : ""}
+                  onClick={() => show(title)}
+                >
+                  <Icon />
+                  <span>{title}</span>
                 </B>
-                <span className="grow" />
-                <B onClick={() => drawer("inspector")}>
-                  <SlidersHorizontal /> Inspector
-                </B>
-              </div>
-              <Stage
-                loop={loop}
-                toggle={() => repeat(!loop)}
-                muted={muted}
-                mute={() => mute(!muted)}
+              ))}
+              <B onClick={() => assist(undefined, true)}>
+                <CodeXml />
+                <span>Code</span>
+              </B>
+              <B onClick={() => open("voice")}>
+                <Mic2 />
+                <span>Voices</span>
+              </B>
+              <B onClick={() => open("transcribe")}>
+                <Captions />
+                <span>Transcribe</span>
+              </B>
+              <B onClick={() => open("rig")}>
+                <Bone />
+                <span>Rig</span>
+              </B>
+              <B onClick={() => open("model3d")}>
+                <Box />
+                <span>3D</span>
+              </B>
+              <B
+                tip="Open HyperFrames Studio"
+                onClick={() => open("hyperframes")}
+              >
+                <ExternalLink />
+                <span>HyperFrames</span>
+              </B>
+              <span className="grow" />
+              <B tip="Project settings" onClick={() => open("settings")}>
+                <Settings2 />
+              </B>
+              <B tip="Take the tour" onClick={() => step(0)}>
+                <CircleHelp />
+              </B>
+            </nav>
+            {tab && (
+              <button
+                className="dismiss"
+                aria-label="Close panel"
+                onClick={() => drawer("")}
               />
-            </div>
-            <Inspector />
-            <Timeline />
+            )}
+            {mode === "video" ? (
+              <Suspense
+                fallback={<div className="toast">Opening video mode…</div>}
+              >
+                <VideoMode />
+              </Suspense>
+            ) : mode === "code" ? (
+              <>
+                <Panels />
+                <Suspense
+                  fallback={<div className="toast">Opening code mode…</div>}
+                >
+                  <CodeMode
+                    loop={loop}
+                    toggle={() => repeat(!loop)}
+                    muted={muted}
+                    mute={() => mute(!muted)}
+                  />
+                </Suspense>
+                <Inspector />
+                <Timeline />
+              </>
+            ) : (
+              <>
+                <Panels />
+                <div className="middle">
+                  <div className="mobilebar">
+                    <B onClick={() => show(panel)}>
+                      <PanelLeft />
+                      {panel}
+                    </B>
+                    <span className="grow" />
+                    <B onClick={() => drawer("inspector")}>
+                      <SlidersHorizontal /> Inspector
+                    </B>
+                  </div>
+                  <Stage
+                    loop={loop}
+                    toggle={() => repeat(!loop)}
+                    muted={muted}
+                    mute={() => mute(!muted)}
+                  />
+                </div>
+                <Inspector />
+                <Timeline />
+              </>
+            )}
           </>
         )}
         {failure && (
@@ -717,15 +857,46 @@ function Editor({
         )}
       </div>
       <Dialogs />
+      {modal === "rig" && (
+        <Suspense fallback={<div className="toast">Opening rig editor…</div>}>
+          <RigLab />
+        </Suspense>
+      )}
+      {modal === "transcribe" && (
+        <Suspense
+          fallback={<div className="toast">Opening transcription…</div>}
+        >
+          <Transcribe />
+        </Suspense>
+      )}
+      {modal === "model3d" && (
+        <Suspense fallback={<div className="toast">Opening 3D…</div>}>
+          <ModelStage />
+        </Suspense>
+      )}
+      {modal === "voice" && (
+        <Suspense fallback={<div className="toast">Opening dialogue…</div>}>
+          <VoicePanel />
+        </Suspense>
+      )}
+      {modal === "hyperframes" && (
+        <Suspense fallback={<div className="toast">Opening HyperFrames…</div>}>
+          <HyperFrames />
+        </Suspense>
+      )}
       {modal === "library" && (
         <Modal wide title="Library" close={() => open("")}>
-          <Suspense fallback={<div className="toast">Opening library…</div>}>
-            <LibraryPanel />
-          </Suspense>
+          <LibraryPanel variant="page" />
         </Modal>
       )}
-      {modal==="python"&&<Suspense fallback={<div className="toast">Opening motion editor…</div>}><MotionLab scope={scope}/></Suspense>}
-      {(modal === "ai" || modal === "code") && (
+      {modal === "python" && (
+        <Suspense
+          fallback={<div className="toast">Opening motion editor…</div>}
+        >
+          <MotionLab scope={scope} />
+        </Suspense>
+      )}
+      {(modal === "assist" || modal === "code") && (
         <Suspense fallback={<div className="toast">Loading workspace…</div>}>
           <Workspace scope={scope} code={modal === "code"} />
         </Suspense>

@@ -47,6 +47,37 @@ class ModelIn(Strict):
     id: str
 
 
+class TestIn(Strict):
+    model: str = ""
+
+
+class AutoSetupIn(Strict):
+    kinds: list[str] | None = None
+    refreshModels: bool = True
+
+
+# --- detection & auto-setup -------------------------------------------------------
+
+
+@router.get("/detect")
+def detect_tools():
+    """Scan this machine for installed AI CLI tools (opencode, codex, agy, ...)."""
+    return {
+        "detected": external_tools.detect_installed_tools(),
+        "kinds": tools_store.TOOL_PRESETS,
+    }
+
+
+@router.post("/auto-setup")
+def auto_setup(body: AutoSetupIn | None = None):
+    """Idempotently configure or repair detected installed CLIs and fetch models."""
+    req = body or AutoSetupIn()
+    return external_tools.auto_setup_tools(
+        kinds=req.kinds,
+        refresh_models=req.refreshModels,
+    )
+
+
 # --- tools CRUD (REQ EXT-1, EXT-2) ----------------------------------------------
 
 
@@ -79,26 +110,41 @@ def remove_tool(tid: str):
 
 
 @router.post("/list/{tid}/test")
-def test(tid: str):
-    """Test one invocation (REQ EXT-2)."""
-    return external_tools.test_tool(tid)
+def test(tid: str, body: TestIn | None = None):
+    """Test one invocation (REQ EXT-2), optionally with a specific model."""
+    return external_tools.test_tool(tid, model=(body.model if body else ""))
 
 
 # --- tool models (REQ EXT-4) ------------------------------------------------------
 
 
 @router.get("/list/{tid}/models")
-def get_models(tid: str, q: str = ""):
+def get_models(tid: str, q: str = "", provider: str = "", starred_only: bool = False):
     rows = tools_store.list_models(tid)
+    if starred_only:
+        rows = [m for m in rows if m.get("starred")]
+    if provider:
+        needle_p = provider.lower()
+        rows = [
+            m for m in rows
+            if str(m.get("provider") or (m["id"].split("/", 1)[0] if "/" in m["id"] else "")).lower() == needle_p
+        ]
     if q:
-        rows = [m for m in rows if q.lower() in m["id"].lower()]
+        needle = q.lower()
+        rows = [
+            m for m in rows
+            if needle in m["id"].lower()
+            or needle in str(m.get("label") or "").lower()
+            or needle in str(m.get("provider") or "").lower()
+            or needle in str(m.get("description") or "").lower()
+        ]
     return rows
 
 
 @router.post("/list/{tid}/models/refresh")
 def refresh_models(tid: str):
-    """Fetch models where the tool supports listing (opencode models)."""
-    fetched = external_tools.list_tool_models(tid)
+    """Fetch models where the tool supports listing (opencode, antigravity, codex)."""
+    fetched = external_tools.list_tool_models_detailed(tid)
     models = tools_store.merge_models(tid, fetched, source="fetched")
     return {"fetched": len(fetched), "models": models}
 

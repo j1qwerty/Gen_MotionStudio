@@ -1,16 +1,21 @@
 # MotionStudio
 
-The app formerly lived in `app/`. Its API, tests, documentation, and two frontend applications now live at the repository root.
+[Studio and planning guide](docs/studio-workflows.md) · [API and CLI](API.md) · [Implementation plan](reference/implementation-plan.md) · [Editor research](reference/comprehensive-editor-plan.html)
 
-## Frontends
+The active editor lives in `web/` and uses the FastAPI service in `api/`. Use this workflow from the MotionStudio root after the initial setup.
 
-- **web** — [original React/Vite studio](web/). This is the first frontend.
-- **web2** — [second React/Vite studio](web2/). This is the newer code-first interface.
+```powershell
+Set-Location E:\GenAI\MotionStudio
+pnpm dev
+```
 
-## Run
+Open [Studio](http://127.0.0.1:5173/). The API listens on port 8877. Use **Plan** for stories and schedules, **Skills** for reusable instructions and **Studio** for direct editing. Keep the API running for scheduled work.
 
-Run setup once from the repository root with `powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1`. To develop, use `pnpm dev:web` for web. For web2, run `$env:MOTIONSTUDIO_FRONTEND="web2"` then `pnpm dev` in PowerShell. The API and selected frontend start together. Vite uses ports 5173 for web and 5175 for web2. The API uses port 8877.
+For a production preview, stop the development stack first. Build the active editor and start both services.
 
-Run `pnpm build` or `pnpm check` for both frontends. Use `pnpm build:web2` and `pnpm check:web2` for only the second frontend. Start the built default web app with `pnpm start` or `start.bat`.
+```powershell
+pnpm --dir web run build
+pnpm start
+```
 
-See [API documentation](API.md), [tests](TESTS.md), and [product requirements](docs/studio-prompt.md).
+Open [the built app](http://127.0.0.1:4174/). See [tests](TESTS.md) for the existing test suites. The new planning regressions are in [tests/test_planning.py](tests/test_planning.py).

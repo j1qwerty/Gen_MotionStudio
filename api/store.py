@@ -12,6 +12,12 @@ DATA.mkdir(exist_ok=True)
 
 SCHEMA_VERSION = 2
 
+
+def chat_directory():
+    folder = DATA / "chats"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
 TABLES = """
 CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, json TEXT NOT NULL, updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS assets(src TEXT PRIMARY KEY, json TEXT NOT NULL);
@@ -141,23 +147,35 @@ def get_job(i):
 # --- Library elements -----------------------------------------------------
 
 
+def _library_item(raw):
+    """Present original bundled characters in their rest pose on new placements."""
+    item = json.loads(raw)
+    if (item.get("kind") == "character" and item.get("origin") == "builtin"
+            and item.get("version", 1) == 1 and "# Entrance rises from the left" in item.get("code", "")):
+        from .characters_builtin import MALE, FEMALE, FICTIONAL, CREATURES, character_program
+        spec = next((s for s in MALE + FEMALE + FICTIONAL + CREATURES if s["name"] == item["name"]), None)
+        if spec:
+            item["code"] = character_program(spec)[0]
+    return item
+
+
 def list_elements(kind=None):
     with connect() as c:
         if kind:
             rows = c.execute("SELECT json FROM elements ORDER BY rowid").fetchall()
             out = []
             for r in rows:
-                doc = json.loads(r[0])
+                doc = _library_item(r[0])
                 if doc.get("kind") == kind:
                     out.append(doc)
             return out
-        return [json.loads(r[0]) for r in c.execute("SELECT json FROM elements ORDER BY rowid")]
+        return [_library_item(r[0]) for r in c.execute("SELECT json FROM elements ORDER BY rowid")]
 
 
 def get_element(i):
     with connect() as c:
         r = c.execute("SELECT json FROM elements WHERE id=?", (i,)).fetchone()
-    return json.loads(r[0]) if r else None
+    return _library_item(r[0]) if r else None
 
 
 def put_element(e):

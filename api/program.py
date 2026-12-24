@@ -95,7 +95,7 @@ def plan(p,s):
  programs={}
  def add(key,obj,kind='draw'):
   if not obj or not obj.get('code'):return
-  programs[key]=dict(code=obj['code'],kind=kind,target={k:v for k,v in obj.items() if k in ('name','text','color','size','intensity','colors')})
+  programs[key]=dict(code=obj['code'],kind=kind,target={k:v for k,v in obj.items() if k in ('name','text','color','size','intensity','colors','wink')})
   if kind in ('motion','effect'):
    programs[key].update(duration=obj['duration'],delay=obj['delay'],loop=obj['loop'])
  styles={a['id']:a for a in p.get('styles',[])};presets={a['id']:a for a in p.get('presets',[])}

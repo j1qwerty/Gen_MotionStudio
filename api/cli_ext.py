@@ -98,8 +98,8 @@ def _poll_job(base: str, job_id: str, poll: float = 2.0):
 
 
 def _ai_generate(base: str, *, stage: str, prompt: str, instructions: str = "",
-                 provider: str = "", tool: str = "", model: str = "") -> dict:
-    body = {"stage": stage, "prompt": prompt}
+                 provider: str = "", tool: str = "", model: str = "", project_id: str = "") -> dict:
+    body = {"stage": stage, "prompt": prompt, "context":{"projectId":project_id}}
     if instructions:
         body["instructions"] = instructions
     if provider:
@@ -204,6 +204,22 @@ def register(sub: argparse._SubParsersAction) -> None:
     pl.add_argument("--project", default="")
     pl.add_argument("--scene", default="")
 
+    plan = sub.add_parser("plan", help="Preview or run a project script/storyboard/scene workflow")
+    plan.add_argument("project", help="Saved project id")
+    plan.add_argument("operation", choices=["prompt", "run", "list", "cancel", "chats"])
+    plan.add_argument("--reply", help="Review a script or JSON step from a UTF-8 file")
+    plan.add_argument("--run-id", default="", help="Run id for cancel")
+    plan.add_argument("--action", choices=["script", "storyboard", "scene", "auto", "narrate", "render"], default="auto")
+    plan.add_argument("--scene-id", default="")
+    plan.add_argument("--instructions", default="")
+    plan.add_argument("--provider", default="")
+    plan.add_argument("--tool", default="")
+    plan.add_argument("--model", default="")
+    plan.add_argument("--render", action="store_true")
+    plan.add_argument("--at", default="", help="Timezone-qualified ISO time, e.g. 2026-12-25T09:00:00Z")
+    plan.add_argument("--repeat", choices=["once", "daily", "weekly"], default="once")
+    plan.add_argument("--candidate", default="", help="Write completed candidate project JSON to this path")
+
 
 # ---------------------------------------------------------------- handlers
 
@@ -224,7 +240,59 @@ def handle(args: argparse.Namespace, base: str) -> int:
         return _cmd_fullflow(args, base)
     if cmd == "preview-link":
         return _cmd_preview_link(args, base)
+    if cmd == "plan":
+        return _cmd_plan(args, base)
     return 1
+
+
+def _cmd_plan(args, base) -> int:
+    root = f"/api/planning/{args.project}"
+    if args.operation in ("list","chats"):
+        rows = _request("GET", root + ("/runs" if args.operation=="list" else "/chats"), base=base).json()
+        print(_dump(rows))
+        return 0
+    if args.operation == "cancel":
+        if not args.run_id:
+            raise ValueError("plan cancel requires --run-id")
+        result = _request("POST", f"{root}/runs/{args.run_id}/cancel", base=base).json()
+        print(_dump(result))
+        return 0
+    project = _request("GET", f"/api/projects/{args.project}", base=base).json()
+    body = {"project": project, "action": args.action, "sceneId": args.scene_id,
+            "instructions": args.instructions, "providerId": args.provider,
+            "toolId": args.tool, "model": args.model, "render": args.render,
+            "at": args.at or None, "repeat": args.repeat}
+    if args.operation == "prompt":
+        result = _request("POST", root + "/prompt", base=base, json=body).json()
+        print(result.get("prompt", ""))
+        return 0
+    if args.reply:
+        try:
+            body["pastedReply"] = Path(args.reply).read_text("utf-8-sig")
+        except OSError as exc:
+            raise ValueError(str(exc)) from exc
+        if not body["pastedReply"].strip():
+            raise ValueError("Choose a nonempty reply file.")
+    result = _request("POST", root + "/run", base=base, json=body).json()
+    print(f"Run {result['id']} queued. Use `plan {args.project} list` to inspect it.")
+    if args.candidate:
+        import time
+        for _ in range(3600):
+            rows = _request("GET", root + "/runs", base=base).json()
+            current = next((r for r in rows if r["id"] == result["id"]), None)
+            if current and current["status"] in ("done", "failed", "cancelled"):
+                if current["status"] != "done":
+                    raise RuntimeError(current.get("error") or current["status"])
+                if current.get("candidate"):
+                    Path(args.candidate).write_text(_dump(current["candidate"]), encoding="utf-8")
+                    print(f"Candidate: {Path(args.candidate).resolve()}")
+                elif current.get("error"):
+                    raise RuntimeError(current["error"])
+                break
+            time.sleep(1)
+        else:
+            raise RuntimeError("Timed out waiting for planning run")
+    return 0
 
 
 def _cmd_ai(args, base) -> int:
@@ -384,7 +452,7 @@ def _cmd_generate(args, base) -> int:
             "Write the complete scene program: composition, motion, timing.",
             "context": {"Scene": scene, "Format": project},
         }).json()
-        out = _ai_generate(base, stage="scene", prompt=prompt_r["prompt"],
+        out = _ai_generate(base, stage="scene", prompt=prompt_r["prompt"], project_id=project["id"],
                            instructions=args.instructions, provider=args.provider,
                            tool=getattr(args, "tool", ""), model=args.model)
         new_code = _extract_code(out.get("text", ""))
@@ -507,7 +575,7 @@ def _scene_generate(base: str, project: dict, scene: dict) -> str:
         "instructions": "Write the complete scene program: composition, motion, timing.",
         "context": {"Scene": scene},
     }).json()
-    out = _ai_generate(base, stage="scene", prompt=prompt_r["prompt"])
+    out = _ai_generate(base, stage="scene", prompt=prompt_r["prompt"], project_id=project["id"])
     code = _extract_code(out.get("text", ""))
     if not code:
         print("  (model returned no code)")

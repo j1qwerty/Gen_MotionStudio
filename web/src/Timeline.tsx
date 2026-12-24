@@ -26,12 +26,15 @@ import {
   Minimize,
   Expand,
   Diamond,
+  BookmarkPlus,
+  Captions,
 } from "lucide-react";
 import { useStudio } from "./studio";
-import { lengthOf, startOf, clock, type Cue, uid } from "./model";
+import { lengthOf, startOf, clock, type Cue, uid, layer } from "./model";
 import { B, Pop, notice } from "./ui";
 import { Preview, Sound, offset } from "./Preview";
 import { cloneScene } from "./Inspector";
+import { placeIntoProject } from "./Library";
 export function Stage({
   loop,
   toggle,
@@ -252,7 +255,7 @@ function Wave({ c }: { c: Cue }) {
   );
 }
 export function Timeline() {
-  const { p, i, s, edit, scene, addScene, remove, seek, time, show, setFocus, solo, setSolo } =
+  const { p, i, s, edit, scene, addScene, remove, seek, time, show, setFocus, solo, setSolo, select, ...studio } =
     useStudio();
   const [zoom, setZoom] = useState(1),
     [snap, setSnap] = useState(true);
@@ -280,15 +283,17 @@ export function Timeline() {
     scenes.splice(
       i,
       1,
-      { ...s, duration: a },
+      { ...s, duration: a, dialogue:(s.dialogue||[]).filter(d=>d.start<a) },
       {
         ...cloneScene(s),
+        part: "",
+        dialogue:(s.dialogue||[]).filter(d=>d.start>=a).map(d=>({...d,start:d.start-a})),
         name: s.name + " II",
         duration: b,
         transition: "Cut",
       },
     );
-    edit({ scenes });
+    edit({ scenes, audio:p.audio.map(c=>c.scene===s.id&&c.start>=a?{...c,scene:scenes[i+1].id,start:c.start-a}:c) });
     seek(startOf(p, i) + a);
   }
   function scrub(clientX: number) {
@@ -299,6 +304,33 @@ export function Timeline() {
       t = targets.find((a) => (Math.abs(a - t) * r.width) / total < 6) ?? t;
     }
     seek(Math.max(0, Math.min(t, total)));
+  }
+  function acceptDrop(ev: React.DragEvent, sceneIndex: number) {
+    ev.preventDefault();
+    const scene = p.scenes[sceneIndex];
+    const assetText = ev.dataTransfer.getData("application/x-motionstudio-asset");
+    const elementText = ev.dataTransfer.getData("application/x-motionstudio-element");
+    try {
+      if (assetText) {
+        const asset = JSON.parse(assetText);
+        if (asset.kind === "audio") {
+          const cue = { id: uid(), name: asset.name, kind: "music" as const, src: asset.src, scene: scene.id, start: 0, trim: 0, duration: Math.max(1, scene.duration), volume: .8, fade: 0, loop: false, muted: false, prompt: {} };
+          edit({ audio: [...p.audio, cue] });
+        } else {
+          const next = structuredClone(p);
+          next.scenes[sceneIndex].layers.push(layer(asset.kind, asset.src, asset.name));
+          edit({ scenes: next.scenes });
+        }
+      } else if (elementText) {
+        const next = structuredClone(p);
+        const target = next.scenes[sceneIndex];
+        placeIntoProject(JSON.parse(elementText), { ...studio, p: next, s: target, i: sceneIndex, targetLayerId: studio.l?.id, edit: (v: any) => edit(v), addScene, select, show });
+      }
+      seek(startOf(p, sceneIndex));
+    } catch (err) { notice(`Could not add item: ${String(err)}`); }
+  }
+  function cuePatch(cueId: string, patch: Partial<Cue>, mergeKey: string) {
+    edit({ audio: p.audio.map((a) => a.id === cueId ? { ...a, ...patch } : a) }, mergeKey);
   }
   return (
     <section className="timeline">
@@ -312,6 +344,15 @@ export function Timeline() {
         >
           <Scissors />
         </B>
+        <B tip="Mark the current scene as the start of a named part" onClick={() => {
+          const name = window.prompt("Part name", s.part || "Part " + (p.scenes.filter((a) => a.part).length + 1));
+          if (name?.trim()) scene({ part: name.trim() });
+        }}><BookmarkPlus /></B>
+        <Pop label="Navigate timeline parts" trigger={<><BookmarkPlus /> Parts</>}>
+          <B className="start" onClick={() => seek(0)}>Start · Scene 1</B>
+          {p.scenes.map((part, n) => part.part ? <B key={part.id} className="start" onClick={() => seek(startOf(p, n))}><BookmarkPlus /> {part.part} · Scene {n + 1}</B> : null)}
+          {p.scenes.every((part) => !part.part) && <small className="muted">Mark a scene as a part start to add navigation.</small>}
+        </Pop>
         <B tip="Duplicate scene" onClick={() => addScene(s, i + 1)}>
           <Copy />
         </B>
@@ -367,6 +408,9 @@ export function Timeline() {
               <Plus />
             </B>
           </div>
+          {!!p.captionCues?.length&&<div className="trackName music">
+            <B tip="Edit timed captions" onClick={()=>studio.open("voice")}><Captions/>Captions</B>
+          </div>}
           {p.audio.map((c) => (
             <div className="trackName music" key={c.id}>
               <Music2 />{" "}
@@ -443,11 +487,15 @@ export function Timeline() {
                       : 'url("' + a.background + '") center / cover',
                   }}
                   onClick={(e) => scrub(e.clientX)}
+                  onDragOver={(e) => { if (e.dataTransfer.types.includes("application/x-motionstudio-asset") || e.dataTransfer.types.includes("application/x-motionstudio-element")) { e.preventDefault(); e.currentTarget.classList.add("dropTarget"); } }}
+                  onDragLeave={(e) => e.currentTarget.classList.remove("dropTarget")}
+                  onDrop={(e) => { e.currentTarget.classList.remove("dropTarget"); acceptDrop(e, n); }}
                 >
                   <span>
                     {String(n + 1).padStart(2, "0")} &nbsp;{a.name}
                   </span>
                   <em>{a.duration}s</em>
+                  {a.part && <b className="partBadge" title={`Part: ${a.part}`}><BookmarkPlus /> {a.part}</b>}
                   <i
                     title="Drag to trim duration"
                     onClick={(e) => e.stopPropagation()}
@@ -460,7 +508,7 @@ export function Timeline() {
                       el.onpointermove = (ev) => {
                         if (!el.hasPointerCapture(ev.pointerId)) return;
                         const d = Math.min(
-                          300,
+                          Math.max(.5,3600-total+a.duration),
                           Math.max(
                             0.5,
                             a.duration + ((ev.clientX - start) / w) * total,
@@ -487,6 +535,11 @@ export function Timeline() {
                 </button>
               ))}
             </div>
+            {!!p.captionCues?.length&&<div className="audioLane captionTrack">
+              {p.captionCues.map(c=><button className="soundclip truncate" key={c.id} title={c.text}
+                onClick={()=>{seek(c.start);studio.open("voice")}}
+                style={{left:x(c.start),width:x(c.end-c.start)}}>{c.text}</button>)}
+            </div>}
             {p.audio.map((c) => (
               <div key={c.id} className="audioLane">
                 <button
@@ -496,12 +549,19 @@ export function Timeline() {
                     show("Audio");
                     setFocus(c.id);
                   }}
+                  onPointerDown={(ev) => {
+                    if ((ev.target as HTMLElement).closest(".audioTrimHandle")) return;
+                    const el = ev.currentTarget; el.setPointerCapture(ev.pointerId);
+                    const x0 = ev.clientX, initial = offset(p, c), width = track.current!.getBoundingClientRect().width;
+                    el.onpointermove = (move) => { if (el.hasPointerCapture(move.pointerId)) { const d = (move.clientX - x0) / width * total; cuePatch(c.id, { scene: "", start: Math.max(0, initial + d) }, "audioMove"); } };
+                  }}
                 >
                   <Wave c={c} />
                   <span>
                     <AudioLines />
                     {c.name}
                   </span>
+                  <i className="audioTrimHandle" title="Drag to change duration" onPointerDown={(ev) => { ev.stopPropagation(); const el = ev.currentTarget; el.setPointerCapture(ev.pointerId); const x0 = ev.clientX, initial = c.duration, width = track.current!.getBoundingClientRect().width; el.onpointermove = (move) => { if (el.hasPointerCapture(move.pointerId)) cuePatch(c.id, { duration: Math.max(.1, initial + (move.clientX - x0) / width * total) }, "audioTrim"); }; }} />
                 </button>
               </div>
             ))}

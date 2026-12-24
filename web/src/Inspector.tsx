@@ -204,7 +204,7 @@ export function Header({
   );
 }
 export function LayerList() {
-  const { p, s, l, scene, select, add, change, show, confirm, assist } =
+  const { p, s, l, scene, select, add, change, show, confirm, assist, open } =
     useStudio();
   return (
     <div className="stack">
@@ -293,6 +293,10 @@ export function LayerList() {
             value={l.name}
             set={(name) => change({ name })}
           />
+          {l.type==="character" && l.code?.includes("get('wink'")&&
+            <Check label="Wink pose" value={!!l.wink} set={wink=>change({wink})}/>}
+          {l.type==="character" && l.code?.startsWith("# MotionStudio rig ")&&
+            <B className="bordered" onClick={()=>open("rig")}>Edit skeleton & motion</B>}
           {l.type === "text" && (
             <>
               <Area

@@ -61,7 +61,7 @@ export const cameras = [
   "Pan left",
   "Pan right",
 ] as const;
-export const transitions = ["Cut", "Fade", "Wipe"] as const;
+export const transitions = ["Cut", "Fade", "Wipe", "Wipe up", "Curtain", "Iris"] as const;
 export const fonts = ["Georgia", "Arial", "Impact"] as const;
 export const stamp = (s: string) =>
   new Date(s).toLocaleString(undefined, {

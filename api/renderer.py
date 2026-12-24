@@ -48,6 +48,7 @@ def _font_candidates(windows_path: str, linux_names: list[str]) -> Path | None:
 
 
 FONT_PATHS = {
+    "Nirmala UI": _font_candidates(r"C:\Windows\Fonts\Nirmala.ttf", ["NotoSansDevanagari-Regular.ttf"]) or r"C:\Windows\Fonts\Nirmala.ttf",
     "Georgia": _font_candidates(r"C:\Windows\Fonts\georgia.ttf", ["DejaVuSerif.ttf", "LiberationSerif-Regular.ttf"]) or r"C:\Windows\Fonts\georgia.ttf",
     "Arial": _font_candidates(r"C:\Windows\Fonts\arial.ttf", ["DejaVuSans.ttf", "LiberationSans-Regular.ttf"]) or r"C:\Windows\Fonts\arial.ttf",
     "Impact": _font_candidates(r"C:\Windows\Fonts\impact.ttf", ["DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"]) or r"C:\Windows\Fonts\impact.ttf",
@@ -411,6 +412,95 @@ def _stamp(s):
     return f"{h:02}:{m:02}:{sec:02},{ms:03}"
 
 
+def _encoder_settings(project: dict) -> list[str]:
+    quality = project.get("quality", "auto")
+    if quality not in {"auto", "draft", "high", "master"}:
+        quality = "auto"
+    custom = project.get("crf")
+    crf = max(0, min(51, int(custom))) if custom is not None else {"auto": 19, "draft": 28, "high": 16, "master": 12}[quality]
+    preset = {"auto": "medium", "draft": "ultrafast", "high": "slow", "master": "veryslow"}[quality]
+    candidates = [] if quality != "auto" or custom is not None else [
+        ("h264_qsv", ["-c:v", "h264_qsv", "-preset", "faster", "-global_quality", "23"]),
+        ("h264_nvenc", ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "20"]),
+    ]
+    for name, args in candidates:
+        try:
+            probe = subprocess.run([str(FFMPEG), "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=size=64x64:rate=1", "-frames:v", "1", "-an", "-c:v", name, "-f", "null", "NUL"], capture_output=True, timeout=10)
+            if probe.returncode == 0:
+                return args
+        except Exception:
+            pass
+    return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
+
+
+def _paint_caption(canvas, text: str, style: dict, width: int, height: int, words=None, at=0.0):
+    if not text:
+        return
+    size = max(16, height * float(style.get("size", 3.5)) / 100)
+    f = _font(style.get("font", "Arial"), round(size))
+    max_width = width * (1 - 2 * float(style.get("marginX", 5)) / 100)
+    lines, line = [], ""
+    for word in text.split():
+        candidate = (line + " " + word).strip()
+        if line and f.measureText(candidate) > max_width:
+            lines.append(line); line = word
+        else:
+            line = candidate
+    if line:
+        lines.append(line)
+    fs = f.getSize(); gap = fs * 1.18; placement = style.get("placement", "bottom")
+    if placement == "top":
+        y = height * (float(style.get("marginY", 9)) / 100) + fs
+    elif placement == "center":
+        y = (height - (len(lines) - 1) * gap) / 2
+    else:
+        y = height * (1 - float(style.get("marginY", 9)) / 100) - (len(lines) - 1) * gap
+    fill = skia.Paint(AntiAlias=True, Color=_color(style.get("fillColor", "#ffffff")))
+    outline_width = float(style.get("outlineWidth", .25))
+    stroke = skia.Paint(AntiAlias=True, Color=_color(style.get("outlineColor", "#121018")), Style=skia.Paint.kStroke_Style, StrokeWidth=max(1, fs * outline_width * .12))
+    if style.get("grouping") == "word" and words:
+        # Highlight the active editable word cue. Generated timings are estimates;
+        # user/alignment edits are consumed verbatim by this renderer.
+        active = next((word for word in words if float(word.get("start", 0)) <= at < float(word.get("end", 0))), None)
+        token_lines, token_line, token_width = [], [], 0.0
+        for word in words:
+            token = str(word.get("text", ""))
+            word_width = f.measureText(token + "  ")
+            if token_line and token_width + word_width > max_width:
+                token_lines.append(token_line); token_line = []; token_width = 0.0
+            token_line.append(word); token_width += word_width
+        if token_line:
+            token_lines.append(token_line)
+        if placement == "top":
+            word_y = height * (float(style.get("marginY", 9)) / 100) + fs
+        elif placement == "center":
+            word_y = (height - (len(token_lines) - 1) * gap) / 2
+        else:
+            word_y = height * (1 - float(style.get("marginY", 9)) / 100) - (len(token_lines) - 1) * gap
+        for row_index, row_words in enumerate(token_lines):
+            total = sum(f.measureText(str(word.get("text", "")) + "  ") for word in row_words)
+            x = max(width * float(style.get("marginX", 5)) / 100, (width - total) / 2)
+            baseline = word_y + row_index * gap
+            for word in row_words:
+                token = str(word.get("text", ""))
+                color = style.get("highlightColor", "#ffd166") if word is active else style.get("fillColor", "#ffffff")
+                word_paint = skia.Paint(AntiAlias=True, Color=_color(color))
+                if style.get("shadow", True):
+                    canvas.drawString(token, x + 2, baseline + 3, f, skia.Paint(AntiAlias=True, Color=skia.ColorSetARGB(180, 0, 0, 0)))
+                if outline_width > 0:
+                    canvas.drawString(token, x, baseline, f, stroke)
+                canvas.drawString(token, x, baseline, f, word_paint)
+                x += f.measureText(token + "  ")
+        return
+    for ix, row in enumerate(lines):
+        x = (width - f.measureText(row)) / 2; baseline = y + ix * gap
+        if style.get("shadow", True):
+            canvas.drawString(row, x + 2, baseline + 3, f, skia.Paint(AntiAlias=True, Color=skia.ColorSetARGB(180, 0, 0, 0)))
+        if outline_width > 0:
+            canvas.drawString(row, x, baseline, f, stroke)
+        canvas.drawString(row, x, baseline, f, fill)
+
+
 def render(
     project: dict,
     scene: str,
@@ -441,53 +531,30 @@ def render(
     total = max(1, round(duration * fps))
     preset_map = {p["id"]: p for p in project.get("presets", [])}
     cache = {}
+    project_starts = {}
+    project_cursor = 0.0
+    for item in scenes:
+        project_starts[item["id"]] = project_cursor
+        project_cursor += float(item["duration"])
+    timeline_start = 0.0 if full else project_starts[timeline[0]["id"]]
     subtitles = []
-    if project.get("captions"):
+    caption_cues = (project.get("captionCues") or []) if project.get("captions") else []
+    if caption_cues:
+        for cue in sorted(caption_cues, key=lambda row: float(row.get("start", 0))):
+            begin = float(cue.get("start", 0)) - timeline_start
+            end = float(cue.get("end", 0)) - timeline_start
+            if end <= 0 or begin >= duration:
+                continue
+            subtitles.append(f"{len(subtitles) + 1}\n{_stamp(max(0, begin))} --> {_stamp(min(duration, end))}\n{cue.get('text', '')}\n")
+    elif project.get("captions"):
         for i, s in enumerate(timeline):
             if s.get("caption"):
                 subtitles.append(
                     f"{i + 1}\n{_stamp(starts[s['id']])} --> {_stamp(starts[s['id']] + float(s['duration']))}\n{s['caption']}\n"
                 )
-        if subtitles:
-            (folder / "captions.srt").write_text("\n".join(subtitles), encoding="utf-8")
-    encoder = "libx264"
-    enc_args = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19"]
-    for name, args in [
-        (
-            "h264_qsv",
-            ["-c:v", "h264_qsv", "-preset", "faster", "-global_quality", "23"],
-        ),
-        ("h264_nvenc", ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "20"]),
-    ]:
-        try:
-            probe = subprocess.run(
-                [
-                    str(FFMPEG),
-                    "-hide_banner",
-                    "-loglevel",
-                    "error",
-                    "-f",
-                    "lavfi",
-                    "-i",
-                    "color=size=64x64:rate=1",
-                    "-frames:v",
-                    "1",
-                    "-an",
-                    "-c:v",
-                    name,
-                    "-f",
-                    "null",
-                    "NUL",
-                ],
-                capture_output=True,
-                timeout=10,
-            )
-            if probe.returncode == 0:
-                encoder = name
-                enc_args = args
-                break
-        except Exception:
-            pass
+    if subtitles:
+        (folder / "captions.srt").write_text("\n".join(subtitles), encoding="utf-8")
+    enc_args = _encoder_settings(project)
     proc = subprocess.Popen(
         [
             str(FFMPEG),
@@ -618,16 +685,31 @@ def render(
                     _color("#000000", round(255 * (1 - localframe / fade))),
                     skia.BlendMode.kSrcOver,
                 )
-            elif trans == "Wipe" and localframe < fade:
+            elif trans in ("Wipe", "Wipe up", "Curtain", "Iris") and localframe < fade:
                 c.save()
-                c.clipRect(
-                    skia.Rect.MakeLTRB(W * localframe / fade, 0, W, H),
-                    skia.ClipOp.kDifference,
-                )
-                c.clear(_color("#000000"))
+                progress = max(0, localframe / fade)
+                if trans == "Iris":
+                    mask = skia.Path()
+                    mask.addCircle(W/2, H/2, math.hypot(W,H)*progress/2)
+                    c.clipPath(mask, skia.ClipOp.kDifference, True)
+                else:
+                    inset = W * (1-progress) / 2
+                    visible = {
+                        "Wipe": (0, 0, W*progress, H),
+                        "Wipe up": (0, H*(1-progress), W, H),
+                        "Curtain": (inset, 0, W-inset, H),
+                    }[trans]
+                    c.clipRect(skia.Rect.MakeLTRB(*visible), skia.ClipOp.kDifference)
+                c.drawColor(_color("#000000"))
                 c.restore()
+            global_time = timeline_start + k / fps
+            caption = next((cue for cue in caption_cues if float(cue.get("start", 0)) <= global_time < float(cue.get("end", 0))), None)
+            if caption:
+                styles = {row.get("id"): row for row in project.get("captionStyles", [])}
+                style = styles.get(project.get("captionStyle"), {})
+                _paint_caption(c, str(caption.get("text", "")), style, W, H, caption.get("words", []), global_time)
             cue_text = selected.get("caption", "")
-            if project.get("captions") and cue_text:
+            if not caption and not caption_cues and project.get("captions") and cue_text:
                 f = _font("Arial", max(16, H * 0.035))
                 tw = f.measureText(cue_text)
                 py = H * 0.91
@@ -710,7 +792,7 @@ def render(
     if project.get("speech"):
         for s in timeline:
             for d in s.get("dialogue", []) or []:
-                if str(d.get("text", "")).strip():
+                if str(d.get("text", "")).strip() and not d.get("audio"):
                     speech_lines.append(
                         {
                             "text": str(d["text"]),

@@ -1,5 +1,5 @@
 """Built-in character assets (Phase 2): 40 code-drawn characters, each shipped as
-a complete sandbox program with idle life (blink, bob), entrance choreography,
+a drawing in its rest pose
 and a detailed generation prompt. Reference pattern: docs/exmple_motion_code.md.
 """
 from __future__ import annotations
@@ -317,28 +317,19 @@ def character_program(spec):
     build = spec.get("build", "normal")
     body = spec.get("body", "humanoid")
     scale = BUILD_SCALE.get(build, 1.0)
-    idnum = abs(hash(spec["name"])) % 89 + 10  # deterministic per name, small phase offsets
 
     code = f'''# Character: {spec["name"]} — {spec["role"]}.
-# Drawn from primitives with idle life: bobbing, blinking, breathing sway.
+# Rest pose. Apply motion separately.
 P = {dict((k, v) for k, v in P.items())}
 
 def draw(canvas, t, progress, scene, api):
-    # Entrance rises from the left with a soft settle; exit tucks up and right.
-    enter_p = window(progress, 0.0, 0.4)
-    exit_p = window(progress, 0.9, 0.1)
-    bob = math.sin(t * 2 * math.pi + {idnum % 7}) * 3.0      # idle bob
-    sway = 2.0 * math.sin(t * math.pi + {idnum % 5})          # gentle sway
-    blink = is_blinking(t)
-    x = 640 - 420 * (1.0 - ease_out(enter_p)) + 340 * ease_in_out(exit_p)
-    y = 430 + bob - 96 * (1.0 - ease_out(enter_p)) - 70 * ease_in_out(exit_p)
-    s = {scale:.2f} * (0.86 + 0.14 * ease_out(enter_p)) * (1.0 - 0.35 * exit_p)
     api.save()
-    api.translate(x + sway, y)
-    api.scale(s, s)
+    api.translate(640, 430)
+    api.scale({scale:.2f}, {scale:.2f})
     draw_shadow(api)
-    draw_body(api, t)
-    draw_head(api, t, blink)
+    draw_body(api, 0)
+    is_blinking = scene.get('target', {{}}).get('wink', False)
+    draw_head(api, 0, is_blinking)
     api.restore()
 
 def draw_shadow(api):
@@ -354,18 +345,6 @@ def draw_head(api, t, blink):
 {_hair_code(spec, P)}
 {_face_code(spec, P)}
 
-def ease_out(t):
-    return 1.0 - (1.0 - t) ** 3
-
-def ease_in_out(t):
-    return t * t * (3.0 - 2.0 * t)
-
-def window(p, start, dur):
-    u = (p - start) / dur if dur > 0 else 1.0
-    return max(0.0, min(1.0, u))
-
-def is_blinking(t):
-    return (t % 3.7) < 0.12
 '''
     description = (
         f"A code-drawn {spec['category']} character: {spec['name']}, {spec['role']}. "

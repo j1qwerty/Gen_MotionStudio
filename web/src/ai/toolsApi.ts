@@ -13,6 +13,13 @@ export type ToolPreset = {
   modelFlag: string;
   listModels: boolean;
 };
+export type LastTestResult = {
+  ok: boolean;
+  message: string;
+  model: string;
+  latencyMs?: number | null;
+  at?: string;
+};
 export type ExternalTool = {
   id: string;
   name: string;
@@ -26,6 +33,31 @@ export type ExternalTool = {
   notes: string;
   created: string;
   models: number;
+  lastTest?: LastTestResult | null;
+};
+export type DetectedTool = {
+  kind: ToolKind;
+  label: string;
+  installed: boolean;
+  path: string;
+  version: string;
+  listModels: boolean;
+  authDetected: boolean;
+  authNote: string;
+  configured: boolean;
+  toolId: string;
+  toolName: string;
+  modelCount: number;
+  needsRepair: boolean;
+  lastTest?: LastTestResult | null;
+};
+export type AutoSetupResult = {
+  configured: { id: string; kind: string; name: string; path: string }[];
+  updated: { id: string; kind: string; name: string; path: string }[];
+  modelsFetched: Record<string, number>;
+  errors: Record<string, string>;
+  tools: ExternalTool[];
+  detected: DetectedTool[];
 };
 export type ToolStatus = { tools: number; toolsEnabled: number };
 
@@ -48,6 +80,11 @@ async function call<T>(path: string, body?: unknown, method?: string, timeoutMs 
 }
 
 export const tools = {
+  detect: () =>
+    call<{ detected: DetectedTool[]; kinds: Record<ToolKind, ToolPreset> }>("detect", undefined, "GET", 30000),
+  autoSetup: (opts?: { kinds?: string[]; refreshModels?: boolean }) =>
+    call<AutoSetupResult>("auto-setup", opts ?? {}, "POST", 180000),
+
   list: () => call<{ tools: ExternalTool[]; kinds: Record<ToolKind, ToolPreset> }>("list"),
   add: (t: {
     name: string; kind: ToolKind; path: string; args?: string;
@@ -56,12 +93,24 @@ export const tools = {
   update: (id: string, patch: Record<string, unknown>) =>
     call<ExternalTool>(`list/${id}`, patch, "PUT"),
   remove: (id: string) => call<{ deleted: string }>(`list/${id}`, undefined, "DELETE"),
-  test: (id: string) =>
-    call<{ ok: boolean; message: string; model: string; latencyMs?: number }>(`list/${id}/test`),
+  test: (id: string, model = "") =>
+    call<{ ok: boolean; message: string; model: string; latencyMs?: number }>(
+      `list/${id}/test`,
+      model ? { model } : {},
+      "POST",
+      240000,
+    ),
 
-  models: (id: string, q = "") => call<ToolModelInfo[]>(`list/${id}/models?q=${encodeURIComponent(q)}`),
+  models: (id: string, q = "", opts?: { provider?: string; starredOnly?: boolean }) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (opts?.provider) params.set("provider", opts.provider);
+    if (opts?.starredOnly) params.set("starred_only", "true");
+    const qs = params.toString();
+    return call<ToolModelInfo[]>(`list/${id}/models${qs ? "?" + qs : ""}`);
+  },
   refreshModels: (id: string) =>
-    call<{ fetched: number; models: ToolModelInfo[] }>(`list/${id}/models/refresh`),
+    call<{ fetched: number; models: ToolModelInfo[] }>(`list/${id}/models/refresh`, {}, "POST", 180000),
   addModel: (id: string, modelId: string) =>
     call<ToolModelInfo>(`list/${id}/models`, { id: modelId }),
   deleteModel: (id: string, modelId: string) =>
@@ -75,6 +124,10 @@ export type ToolModelInfo = {
   starred: boolean;
   source: "fetched" | "manual";
   added: string;
+  label?: string;
+  provider?: string;
+  description?: string;
+  hidden?: boolean;
 };
 
 export const TOOL_KIND_LABELS: Record<ToolKind, string> = {

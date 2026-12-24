@@ -1,0 +1,509 @@
+.modeTabs .modeTab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.modeTabs .modeTab.current {
+  color: var(--ink);
+}
+.modeTabs .modeTab svg {
+  height: 14px;
+  width: 14px;
+}
+.topbar .projectName {
+  max-width: min(16vw, 210px);
+  flex-shrink: 1;
+}
+.topbar .modeTabs {
+  flex-shrink: 0;
+}
+.app.planningApp {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--head) minmax(0, 1fr);
+  grid-template-areas: "header" "planner";
+}
+.planPage,
+.skillPage {
+  grid-area: planner;
+  display: grid;
+  grid-template-columns: clamp(200px, 17vw, 286px) minmax(0, 1fr) clamp(
+      285px,
+      24vw,
+      380px
+    );
+  overflow: hidden;
+}
+.planPage > *,
+.skillPage > * {
+  min-width: 0;
+  overflow: auto;
+}
+.planOutline,
+.planAgent,
+.skillPage aside {
+  background: var(--panel);
+  padding: 22px 18px;
+  border-right: 1px solid var(--line);
+}
+.planAgent {
+  border-left: 1px solid var(--line);
+  border-right: 0;
+}
+.planPage h2,
+.skillPage h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.planPage p,
+.skillPage p {
+  margin: 0;
+}
+.planPage h1,
+.skillPage h1 {
+  margin: 4px 0;
+  font-size: clamp(21px, 2vw, 30px);
+  letter-spacing: -0.04em;
+  line-height: 1.35;
+}
+.planKicker {
+  font-size: 10px;
+  font-weight: 680;
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.planHeading .planKicker,
+.planAgent > .row:first-child > svg {
+  color: var(--strong);
+}
+.planProject {
+  justify-content: space-between;
+  text-align: left;
+  font-size: 15px;
+}
+.pickList {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.pickList button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 9px;
+  border-radius: 7px;
+  text-align: left;
+  width: 100%;
+  overflow: hidden;
+}
+.pickList button > span {
+  flex: 1;
+  min-width: 0;
+}
+.pickList button:hover,
+.planTabs button:hover {
+  background: var(--hover);
+}
+.pickList button.active {
+  color: var(--strong);
+}
+.pickList .planKicker {
+  margin: 9px 8px;
+  overflow-wrap: anywhere;
+}
+.pickList small,
+.planMonitor + div small {
+  font-variant-numeric: tabular-nums;
+}
+.planContent {
+  background: var(--bg);
+}
+.planHeading,
+.planBody {
+  width: min(100%, 910px);
+  margin: auto;
+  padding: 26px clamp(20px, 3vw, 48px);
+}
+.planHeading {
+  padding-bottom: 0;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 3;
+}
+.planTabs {
+  display: flex;
+  overflow: auto;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+  margin-top: 15px;
+}
+.planTabs button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  padding: 9px 1px 12px;
+  font-weight: 550;
+}
+.planTabs button[aria-pressed="true"] {
+  color: var(--strong);
+  border-color: var(--accent);
+}
+.planBody > .stack {
+  gap: 18px;
+}
+.planBody textarea,
+.planBody .field input,
+.skillEditor textarea {
+  font-size: 14px;
+  line-height: 1.65;
+  background: var(--panel);
+}
+.planBody textarea,
+.skillEditor textarea {
+  padding: 14px 16px;
+}
+.planDetails {
+  border: 1px solid var(--stroke);
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.planDetails summary {
+  font-weight: 550;
+  cursor: pointer;
+}
+.planDetails[open] > summary {
+  margin-bottom: 12px;
+}
+.planDetails pre {
+  white-space: pre-wrap;
+  font:
+    12px/1.7 Consolas,
+    monospace;
+  max-height: 360px;
+  overflow: auto;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 7px;
+}
+.planAgent .modelPick > .btn {
+  white-space: nowrap;
+  max-width: 100%;
+  justify-content: space-between;
+  flex: 1;
+}
+.planAgent .modelPick > .btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.planAgent .modelPopup {
+  width: 100%;
+  min-width: 0;
+  max-height: 42vh;
+  overflow: auto;
+  left: 0;
+  right: auto;
+  top: 100%;
+}
+.planAgent .modelPick {
+  position: relative;
+  flex: none;
+}
+.planMonitor {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 12px;
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.planImage {
+  position: relative;
+}
+.pinSurface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.planPin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 2px solid white;
+  background: var(--accent);
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--shade);
+}
+.referenceShelf {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.9fr) minmax(0, 1.1fr);
+  gap: 16px;
+}
+.referenceShelf .pickList,
+.runList {
+  max-height: 46vh;
+  overflow: auto;
+}
+.refPreview img,
+.refPreview video,
+.refPreview audio {
+  max-height: 230px;
+  object-fit: contain;
+  width: 100%;
+}
+.refPreview .playerFrame {
+  position: relative;
+  overflow: hidden;
+}
+.skillPage {
+  grid-template-columns: clamp(235px, 24vw, 370px) minmax(0, 1fr);
+}
+.skillEditor {
+  padding: clamp(22px, 4vw, 72px);
+}
+.skillEditor > .stack {
+  max-width: 820px;
+  margin: auto;
+}
+.formatSizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.captionWord {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px 74px;
+  gap: 6px;
+}
+.captionWord input {
+  min-width: 0;
+}
+.side .libraryFilters {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.side .libraryFilters .field,
+.side .libraryFilters .primary {
+  grid-column: 1/-1;
+}
+.side .libraryFilters select {
+  max-width: none;
+}
+.side .libraryCardActions {
+  flex-wrap: wrap;
+}
+.side .libraryList {
+  grid-template-columns: minmax(0, 1fr);
+}
+.side .libraryBrowser:has(.libraryDetail) .libraryList {
+  max-height: 160px;
+  flex: none;
+}
+.side .libraryDetail audio {
+  max-width: 100%;
+}
+.side .libraryDetail {
+  overflow-wrap: anywhere;
+}
+.side .libraryCardMain > * {
+  max-width: 100%;
+}
+.captions.captionPreview {
+  width: auto;
+  transform: none;
+}
+.captions.captionPreview.center {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+.captions.captionPreview.top {
+  bottom: auto;
+}
+.tlTools {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tlTools h2,
+.tlTools .divider {
+  flex: none;
+}
+.tlTools .btn {
+  white-space: nowrap;
+}
+.captionTrack .soundclip {
+  background: var(--tint);
+  color: var(--strong);
+  padding-inline: 8px;
+  text-align: left;
+}
+.planAgent .check {
+  overflow-wrap: anywhere;
+}
+.planAgent .planDetails > .check {
+  margin-block: 7px;
+}
+.app nav .btn > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.planPage .planAgent > .btn {
+  white-space: normal;
+}
+.formatControls .control input {
+  width: 100%;
+}
+.formatControls .label:has(button) {
+  display: flex;
+  align-items: center;
+  height: 17px;
+}
+.formatControls .label button.btn {
+  min-height: 20px;
+}
+@media (max-width: 1380px) {
+  .topbar .historyBtn,
+  .topbar .search,
+  .topbar .saveState,
+  .topbar .brand span {
+    display: none;
+  }
+  .topbar .modeTab {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 1080px) {
+  .topbar .ai span,
+  .topbar .renders span,
+  .topbar .divider,
+  .topbar .undo,
+  .topbar .modeTab svg {
+    display: none;
+  }
+  .planPage {
+    grid-template-columns: 180px minmax(0, 1fr) 258px;
+  }
+  .planOutline,
+  .planAgent {
+    padding: 15px 12px;
+  }
+  .referenceShelf {
+    grid-template-columns: 1fr;
+  }
+  .referenceShelf .pickList {
+    max-height: 180px;
+  }
+}
+@media (max-width: 890px) {
+  .topbar {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .topbar .projectName {
+    min-width: 90px;
+  }
+  .planPage,
+  .skillPage {
+    display: block;
+    overflow: auto;
+  }
+  .planPage > *,
+  .skillPage > * {
+    overflow: visible;
+  }
+  .planOutline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .planOutline > .pickList {
+    grid-column: 1/-1;
+    flex-direction: row;
+    overflow: auto;
+  }
+  .planOutline > .pickList button {
+    width: max-content;
+    max-width: 230px;
+  }
+  .planOutline > .pickList > div {
+    display: flex;
+    align-items: center;
+    flex: none;
+  }
+  .planOutline hr {
+    display: none;
+  }
+  .planHeading {
+    position: static;
+  }
+  .planBody,
+  .planHeading,
+  .planAgent {
+    padding: 18px;
+  }
+  .planTabs {
+    gap: 12px;
+  }
+  .skillPage aside > .pickList {
+    max-height: 230px;
+    overflow: auto;
+  }
+  .planPage .planAgent {
+    padding-bottom: 60px;
+  }
+}
+@media (max-width: 650px) {
+  .app {
+    --head: 92px;
+  }
+  .app > .topbar {
+    position: relative;
+    align-items: flex-start;
+    padding-top: 8px;
+    overflow: hidden;
+  }
+  .topbar .modeTabs {
+    position: absolute;
+    bottom: 5px;
+    left: 8px;
+    right: 8px;
+    justify-content: space-around;
+  }
+  .topbar .modeTab {
+    padding: 5px 6px;
+    flex: 1;
+    justify-content: center;
+  }
+  .topbar .projectName {
+    max-width: 30vw;
+    min-width: 50px;
+  }
+  .planHeading .btn {
+    font-size: 11px;
+  }
+  .planTabs button {
+    font-size: 12px;
+  }
+  .planTabs button svg {
+    display: none;
+  }
+  .formatControls .pair {
+    grid-template-columns: 1fr;
+  }
+  .planBody .pair {
+    gap: 7px;
+  }
+}

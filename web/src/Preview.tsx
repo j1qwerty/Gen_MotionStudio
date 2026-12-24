@@ -9,6 +9,7 @@ import {
   type Cue,
   type Preset,
 } from "./model";
+import { captionPresets } from "./captions";
 export function pose(m: Preset | undefined, local: number) {
   let x = 0,
     y = 0,
@@ -226,6 +227,10 @@ export function Preview({
           }),
     };
   }
+  const projectTime = startOf(p, Math.max(0, p.scenes.findIndex((item) => item.id === s.id))) + time;
+  const cue = p.captions ? (p.captionCues || []).find((item) => item.start <= projectTime && projectTime < item.end) : undefined;
+  const captionStyle = (p.captionStyles || []).find((item) => item.id === p.captionStyle) || captionPresets.find((item) => item.id === p.captionStyle) || captionPresets[0];
+  const activeWord = cue?.words?.find((word) => word.start <= projectTime && projectTime < word.end);
   return (
     <div
       className="frame"
@@ -236,10 +241,10 @@ export function Preview({
         className="picture"
         style={{
           opacity: s.transition === "Fade" ? fade : 1,
-          clipPath:
-            s.transition === "Wipe"
-              ? "inset(0 " + (100 - 100 * fade) + "% 0 0)"
-              : undefined,
+          clipPath: s.transition === "Wipe" ? `inset(0 ${100-100*fade}% 0 0)` :
+            s.transition === "Wipe up" ? `inset(${100-100*fade}% 0 0)` :
+            s.transition === "Curtain" ? `inset(0 ${50-50*fade}%)` :
+            s.transition === "Iris" ? `circle(${Math.SQRT1_2*100*fade}% at center)` : undefined,
         }}
       >
         <div
@@ -296,7 +301,9 @@ export function Preview({
             </div>
           ))}
         {s.layers.filter(l=>row["effect"+l.id]&&!l.hidden).map(l=><div key={l.id} className="artLayer overlayArt" style={{...style(l),width:l.size+"%",aspectRatio:"16/9",background:"none"}}><Drawing commands={row["effect"+l.id]}/></div>)}
-        {p.captions && s.caption && <div className="captions">{s.caption}</div>}
+        {cue ? <div className={"captions captionPreview " + captionStyle.placement} style={{ fontFamily: captionStyle.font, fontSize: captionStyle.size + "cqh", color: captionStyle.fillColor, WebkitTextStroke: `${captionStyle.outlineWidth * .1}px ${captionStyle.outlineColor}`, textShadow: captionStyle.shadow ? "0 2px 8px #000" : "none", left: captionStyle.marginX + "%", right: captionStyle.marginX + "%" }}>
+          {captionStyle.grouping === "word" && cue.words?.length ? cue.words.map((word, index) => <span key={index} style={{ color: activeWord === word ? captionStyle.highlightColor : captionStyle.fillColor, marginRight: ".25em" }}>{word.text}</span>) : cue.text}
+        </div> : p.captions && !p.captionCues?.length && s.caption && <div className="captions">{s.caption}</div>}
       </div>
       {(error||loading)&&<div className="drawingStatus">{error||"Preparing preview…"}</div>}
       {safe && <div className="safe" />}

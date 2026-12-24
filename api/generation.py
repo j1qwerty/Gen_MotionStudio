@@ -85,6 +85,14 @@ def available_backends() -> list[str]:
     return sorted(_BACKENDS)
 
 
+def _transcript_safe(text: str) -> str:
+    """Keep accidental credentials out of local transcript files."""
+    text = str(text or "")
+    text = re.sub(r"(?i)(\b(?:api[_-]?key|access[_-]?token|password|secret)\b\s*[:=]\s*)([^\s,;]+)",
+                  r"\1[redacted]", text)
+    return re.sub(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*", "Bearer [redacted]", text)
+
+
 class GenerateRequest:
     """One generation request flowing through the pipeline.
 
@@ -169,6 +177,19 @@ def run_generation(req: GenerateRequest) -> dict:
     result["stage"] = req.stage
     result["elapsed_ms"] = int((time.perf_counter() - started) * 1000)
     result.setdefault("text", "")
+    # One transcript path for provider and external-tool generations. Context
+    # is an identifier only; provider credentials and environment are never read.
+    project_id = str(req.context.get("projectId", ""))
+    scope = project_id if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", project_id) else "unscoped"
+    from . import store
+    path = store.chat_directory() / f"{scope}.jsonl"
+    with path.open("a", encoding="utf-8") as stream:
+        stamp = now()
+        stream.write(json.dumps({"at": stamp, "role": "user", "stage": req.stage,
+                                 "text": _transcript_safe(req.prompt or req.instructions)}, ensure_ascii=False) + "\n")
+        stream.write(json.dumps({"at": now(), "role": "assistant", "stage": req.stage,
+                                 "backend": result.get("backend", ""), "model": result.get("model", ""),
+                                 "text": _transcript_safe(result.get("text", ""))}, ensure_ascii=False) + "\n")
     return result
 
 

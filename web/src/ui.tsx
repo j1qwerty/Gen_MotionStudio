@@ -17,7 +17,8 @@ export async function api<T>(
     method,
     headers: form || !body ? {} : { "Content-Type": "application/json" },
     body: form ? body : JSON.stringify(body),
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(path.startsWith("hyperframes/export/") ? 1860000 :
+      path.startsWith("hyperframes/") || path==="voice/generate" ? 400000 : 60000),
   });
   const result = await r.json().catch(() => null);
   if (!r.ok) {

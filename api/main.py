@@ -18,6 +18,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import store, program, elements
+from . import voice, planning
+from . import hyperframes
+from . import transcribe
 from . import ai as ai_routes
 from . import preview as preview_routes
 from . import generation as generation_routes
@@ -31,6 +34,10 @@ OUT = store.DATA / "renders"
 MEDIA.mkdir(exist_ok=True)
 OUT.mkdir(exist_ok=True)
 app = FastAPI(title="MotionStudio API")
+app.include_router(voice.router)
+app.include_router(planning.router)
+app.include_router(hyperframes.router, prefix="/api")
+app.include_router(transcribe.router)
 app.include_router(ai_routes.router)  # AI providers, models, stage defaults (Phase 3)
 app.include_router(preview_routes.router)  # standalone preview (Phase 4, REQ CLI-3)
 app.include_router(tools_routes.router)  # external CLI tools (Phase 5, REQ EXT-1..4)
@@ -46,7 +53,7 @@ app.add_middleware(
         "http://127.0.0.1:8877",
         "http://localhost:8877",
     ],
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
 )
 app.add_middleware(
@@ -111,6 +118,7 @@ def _hex(v):
 
 
 class Layer(Strict):
+    wink: bool = False
     origin: str = ""
     code: str = ""
     id: str
@@ -167,6 +175,15 @@ class Layer(Strict):
 
 
 class DialogueLine(Strict):
+    language: str = ""
+    speed: float = Field(default=1, ge=0.5, le=2)
+    audio: str = ""
+
+    @field_validator("audio")
+    @classmethod
+    def check_audio(cls, v):
+        return _safe_src(v)
+
     id: str
     speaker: str
     text: str
@@ -181,6 +198,7 @@ class DialogueLine(Strict):
 
 
 class Scene(Strict):
+    part: str = Field(default="", max_length=160)
     code: str = ""
     id: str
     name: str
@@ -216,7 +234,7 @@ class Scene(Strict):
     @field_validator("transition")
     @classmethod
     def transition_ok(cls, v):
-        if v not in ("Cut", "Fade", "Wipe"):
+        if v not in ("Cut", "Fade", "Wipe", "Wipe up", "Curtain", "Iris"):
             raise ValueError("Invalid transition")
         return v
 
@@ -311,7 +329,42 @@ class Cue(Strict):
         return _safe_src(v)
 
 
+class Note(Strict):
+    id: str
+    sceneId: str
+    time: float = Field(ge=0, le=3600)
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    text: str = Field(max_length=4000)
+    include: bool = True
+
+
+class StoryPlan(Strict):
+    kokoroVoice: str = Field(default="", max_length=100)
+    kokoroSpeed: float = Field(default=1,ge=0.5,le=2)
+    skill: str = Field(default="",max_length=12000)
+    brief: str = ""
+    script: str = ""
+    language: str = "English"
+    targetSeconds: int = Field(default=30, ge=1, le=3600)
+    refs: list[str] = Field(default_factory=list, max_length=250)
+    notes: list[Note] = Field(default_factory=list, max_length=500)
+
+    @field_validator("refs")
+    @classmethod
+    def check_refs(cls, values):
+        return [_safe_src(v) if v.startswith("/") else _id(v) for v in values]
+
+
 class Project(Strict):
+    seriesId: str = Field(default="", pattern=r"^[A-Za-z0-9_-]{0,64}$")
+    seriesName: str = Field(default="", max_length=250)
+    plan: StoryPlan = Field(default_factory=StoryPlan)
+    quality: Literal["auto", "draft", "high", "master"] = "auto"
+    crf: int | None = Field(default=None, ge=0, le=51)
+    captionCues: list[voice.CaptionCue] = Field(default_factory=list)
+    captionStyle: str = ""
+    captionStyles: list[voice.CaptionStyle] = Field(default_factory=list)
     code: str = ""
     version: Literal[1]
     id: str
@@ -433,6 +486,22 @@ class PromptReq(BaseModel):
     scope: str
     instructions: str
     context: dict
+
+
+@app.get("/api/integrations/skills")
+def reference_skills():
+    base = ROOT.parent / "motionVideo" / "references"
+    catalog = []
+    for name, folder in (("HyperFrames", base / "hyperframes/skills"),
+                         ("Remotion", base / "remotion/packages/skills/skills")):
+        for path in sorted(folder.glob("*/SKILL.md")):
+            if not path.resolve().is_relative_to(folder.resolve()):
+                continue
+            content = path.read_text("utf-8", errors="replace")
+            catalog.append(dict(id=f"{name}-{path.parent.name}",
+                                name=path.parent.name.replace("-", " ").title(),
+                                source=name, instructions=content))
+    return catalog
 
 
 @app.get("/api/health")
@@ -1146,6 +1215,21 @@ async def palette_from_image(file: UploadFile = File(...)):
         raise HTTPException(422, str(e))
 
 
+_RIG_IMAGE = re.compile(r'"(/(?:art|media)/[A-Za-z0-9_. -]{1,160})"')
+
+
+def _rig_images(code):
+    if not code.startswith("# MotionStudio rig "):
+        return set()
+    return {src for src in _RIG_IMAGE.findall(code) if Path(src).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")}
+
+
+def _remap_rig(code, mapping):
+    if not code.startswith("# MotionStudio rig "):
+        return code
+    return _RIG_IMAGE.sub(lambda m: json.dumps(mapping.get(m[1], m[1])), code)
+
+
 @app.get("/api/projects/{pid}/bundle")
 def export_bundle(pid: str):
     p = store.get_project(pid)
@@ -1160,15 +1244,21 @@ def export_bundle(pid: str):
         for s in p["scenes"] + p["templates"]:
             if s["background"].startswith("/"):
                 sources.add(s["background"])
+            sources.update(d["audio"] for d in s.get("dialogue", []) if d.get("audio"))
             for l in s["layers"]:
+                sources.update(_rig_images(l.get("code", "")))
                 if l["src"]:
                     sources.add(l["src"])
         for l in p["characters"]:
+            sources.update(_rig_images(l.get("code", "")))
             if l["src"]:
                 sources.add(l["src"])
         for a in p["audio"]:
             if a["src"]:
                 sources.add(a["src"])
+        for src in p.get("plan", {}).get("refs", []):
+            if src.startswith(("/art/", "/media/")) and _safe_src(src):
+                sources.add(src)
         z.writestr(
             "metadata.json",
             store.dump([a for a in store.rows("assets") if a["src"] in sources]),
@@ -1271,8 +1361,10 @@ async def import_bundle(file: UploadFile = File(...)):
                     return [remap(x) for x in data]
                 if isinstance(data, dict):
                     return {
-                        k: mapping.get(v, v)
-                        if k in ("src", "background") and isinstance(v, str)
+                        k: _remap_rig(v, mapping) if k == "code" and isinstance(v, str)
+                        else [mapping.get(ref, ref) for ref in v] if k == "refs" and isinstance(v, list)
+                        else mapping.get(v, v)
+                        if k in ("src", "background", "audio", "audioRef", "origin") and isinstance(v, str)
                         else remap(v)
                         for k, v in data.items()
                     }
@@ -1328,6 +1420,7 @@ def seed():
     if not _worker_started:
         threading.Thread(target=_queue_loop, daemon=True).start()
         _worker_started = True
+    planning.start_scheduler()
     f = ROOT / "api/example.json"
     if not store.rows("projects") and f.exists():
         store.put_project(validate(json.loads(f.read_text("utf8"))))

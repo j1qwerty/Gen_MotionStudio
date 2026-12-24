@@ -376,7 +376,7 @@ def main(argv=None):
                 files={"file": (path.name, path.read_bytes())},
             ).json()
         elif args.cmd in ("ai", "element", "generate", "new-project", "wizard",
-                          "fullflow", "preview-link"):
+                          "fullflow", "preview-link", "plan"):
             from . import cli_ext
             return cli_ext.handle(args, args.url)
         else:

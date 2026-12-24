@@ -347,6 +347,88 @@ class ToolTests(unittest.TestCase):
         self.assertIn("codex", {k for k in cfg["toolKinds"]})
         self.assertIn("toolsStatus", cfg)
 
+    def test_codex_real_jsonl_and_error_handling(self):
+        """Real codex exec JSONL events extract item.text and surface turn.failed errors."""
+        from api.external_tools import parse_output
+        ok_lines = "\n".join([
+            json.dumps({"type": "thread.started", "thread_id": "t1"}),
+            json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "ready"}}),
+            json.dumps({"type": "turn.completed", "usage": {"input_tokens": 12, "output_tokens": 4}}),
+        ])
+        text, note = parse_output("codex", ok_lines, "")
+        self.assertEqual(text, "ready")
+        self.assertIn("12", note)
+
+        err_lines = "\n".join([
+            json.dumps({"type": "error", "message": "You hit your usage limit"}),
+            json.dumps({"type": "turn.failed", "error": {"message": "You hit your usage limit"}}),
+        ])
+        with self.assertRaises(RuntimeError) as ctx:
+            parse_output("codex", err_lines, "")
+        self.assertIn("usage limit", str(ctx.exception))
+
+    def test_antigravity_and_opencode_json_parsing(self):
+        """Antigravity JSON envelope and OpenCode --format json NDJSON both parse."""
+        from api.external_tools import parse_output, _parse_agy_model_lines
+        agy_out = json.dumps({"status": "SUCCESS", "response": "ready\n", "usage": {"input_tokens": 50, "output_tokens": 2}})
+        text, note = parse_output("antigravity", agy_out, "")
+        self.assertEqual(text.strip(), "ready")
+        self.assertIn("antigravity", note)
+
+        agy_models = _parse_agy_model_lines("Fetching available models...\ngemini-helium-high\tGemini Helium (High)\ngemini-4-hydrogen-low\tGemini Hydrogen (Low)\n")
+        self.assertEqual(len(agy_models), 2)
+        self.assertEqual(agy_models[0]["id"], "gemini-helium-high")
+        self.assertEqual(agy_models[0]["label"], "Gemini Helium (High)")
+
+        oc_ndjson = "\n".join([
+            json.dumps({"type": "step_start", "sessionID": "s1"}),
+            json.dumps({"type": "text", "part": {"type": "text", "text": "rea"}}),
+            json.dumps({"type": "text", "part": {"type": "text", "text": "dy"}}),
+        ])
+        text, note = parse_output("opencode", oc_ndjson, "")
+        self.assertEqual(text, "ready")
+        self.assertEqual(note, "opencode run")
+
+    def test_detect_and_auto_setup_endpoints(self):
+        """GET /api/tools/detect and POST /api/tools/auto-setup work cleanly."""
+        r = self.client.get("/api/tools/detect")
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertIn("detected", body)
+        kinds = {d["kind"] for d in body["detected"]}
+        self.assertTrue({"opencode", "codex", "antigravity"}.issubset(kinds))
+
+        import api.external_tools as et
+        fake_det = [{
+            "kind": "antigravity", "label": "Antigravity (agy)", "installed": True,
+            "path": str(self.root / "fake-agy"), "version": "1.6.1", "listModels": True,
+            "authDetected": True, "authNote": "ok", "configured": False,
+            "toolId": "", "toolName": "", "modelCount": 0, "needsRepair": False, "lastTest": None,
+        }]
+        with patch.object(et, "detect_installed_tools", return_value=fake_det), \
+             patch.object(et, "list_tool_models_detailed", return_value=[{"id": "gemini-helium-low", "label": "Gemini Helium (Low)"}]):
+            res = self.client.post("/api/tools/auto-setup", json={"refreshModels": True})
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(len(data["configured"]), 1)
+        tid = data["configured"][0]["id"]
+        models = self.client.get(f"/api/tools/list/{tid}/models?q=helium").json()
+        self.assertEqual(len(models), 1)
+        self.assertEqual(models[0]["label"], "Gemini Helium (Low)")
+
+    def test_provider_star_model_post_and_slash_ids(self):
+        """Provider model starring supports POST body and slash-containing IDs."""
+        p = self.client.post("/api/ai/providers", json={
+            "name": "OpenRouter", "kind": "custom", "baseUrl": "https://openrouter.ai/api/v1", "apiKey": "k",
+        }).json()
+        pid = p["id"]
+        self.client.post(f"/api/ai/providers/{pid}/models", json={"id": "anthropic/claude-sonnet-4"})
+        r = self.client.post(f"/api/ai/providers/{pid}/models/star", json={"id": "anthropic/claude-sonnet-4"})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["starred"])
+        d = self.client.delete(f"/api/ai/providers/{pid}/models/anthropic/claude-sonnet-4")
+        self.assertEqual(d.status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

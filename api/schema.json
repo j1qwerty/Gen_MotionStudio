@@ -1,5 +1,217 @@
 {
   "$defs": {
+    "CaptionCue": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "number"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "speaker": {
+          "default": "",
+          "title": "Speaker",
+          "type": "string"
+        },
+        "audioRef": {
+          "default": "",
+          "title": "Audioref",
+          "type": "string"
+        },
+        "words": {
+          "items": {
+            "$ref": "#/$defs/CaptionWord"
+          },
+          "title": "Words",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "start",
+        "end",
+        "text"
+      ],
+      "title": "CaptionCue",
+      "type": "object"
+    },
+    "CaptionStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "font": {
+          "default": "Arial",
+          "title": "Font",
+          "type": "string"
+        },
+        "size": {
+          "default": 3.5,
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "title": "Size",
+          "type": "number"
+        },
+        "marginX": {
+          "default": 5,
+          "maximum": 30,
+          "minimum": 0,
+          "title": "Marginx",
+          "type": "number"
+        },
+        "marginY": {
+          "default": 9,
+          "maximum": 30,
+          "minimum": 0,
+          "title": "Marginy",
+          "type": "number"
+        },
+        "placement": {
+          "default": "bottom",
+          "enum": [
+            "top",
+            "center",
+            "bottom"
+          ],
+          "title": "Placement",
+          "type": "string"
+        },
+        "grouping": {
+          "default": "line",
+          "enum": [
+            "line",
+            "word"
+          ],
+          "title": "Grouping",
+          "type": "string"
+        },
+        "highlightColor": {
+          "default": "#ffd166",
+          "title": "Highlightcolor",
+          "type": "string"
+        },
+        "fillColor": {
+          "default": "#ffffff",
+          "title": "Fillcolor",
+          "type": "string"
+        },
+        "outlineColor": {
+          "default": "#121018",
+          "title": "Outlinecolor",
+          "type": "string"
+        },
+        "outlineWidth": {
+          "default": 0.25,
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Outlinewidth",
+          "type": "number"
+        },
+        "shadow": {
+          "default": true,
+          "title": "Shadow",
+          "type": "boolean"
+        },
+        "entrance": {
+          "default": "none",
+          "title": "Entrance",
+          "type": "string"
+        },
+        "exit": {
+          "default": "none",
+          "title": "Exit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "CaptionStyle",
+      "type": "object"
+    },
+    "CaptionWord": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "minimum": 0,
+          "title": "End",
+          "type": "number"
+        },
+        "text": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "enum": [
+                "generated",
+                "aligned",
+                "edited"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "text"
+      ],
+      "title": "CaptionWord",
+      "type": "object"
+    },
     "Cue": {
       "additionalProperties": false,
       "properties": {
@@ -105,6 +317,25 @@
     "DialogueLine": {
       "additionalProperties": false,
       "properties": {
+        "language": {
+          "default": "",
+          "maxLength": 64000,
+          "title": "Language",
+          "type": "string"
+        },
+        "speed": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 0.5,
+          "title": "Speed",
+          "type": "number"
+        },
+        "audio": {
+          "default": "",
+          "maxLength": 64000,
+          "title": "Audio",
+          "type": "string"
+        },
         "id": {
           "maxLength": 64000,
           "title": "Id",
@@ -195,6 +426,11 @@
     "Layer": {
       "additionalProperties": false,
       "properties": {
+        "wink": {
+          "default": false,
+          "title": "Wink",
+          "type": "boolean"
+        },
         "origin": {
           "default": "",
           "maxLength": 64000,
@@ -305,6 +541,59 @@
       "title": "Layer",
       "type": "object"
     },
+    "Note": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64000,
+          "title": "Id",
+          "type": "string"
+        },
+        "sceneId": {
+          "maxLength": 64000,
+          "title": "Sceneid",
+          "type": "string"
+        },
+        "time": {
+          "maximum": 3600,
+          "minimum": 0,
+          "title": "Time",
+          "type": "number"
+        },
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "text": {
+          "maxLength": 4000,
+          "title": "Text",
+          "type": "string"
+        },
+        "include": {
+          "default": true,
+          "title": "Include",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "sceneId",
+        "time",
+        "x",
+        "y",
+        "text"
+      ],
+      "title": "Note",
+      "type": "object"
+    },
     "Preset": {
       "additionalProperties": false,
       "properties": {
@@ -392,6 +681,12 @@
     "Scene": {
       "additionalProperties": false,
       "properties": {
+        "part": {
+          "default": "",
+          "maxLength": 160,
+          "title": "Part",
+          "type": "string"
+        },
         "code": {
           "default": "",
           "maxLength": 64000,
@@ -490,6 +785,74 @@
       "title": "Scene",
       "type": "object"
     },
+    "StoryPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "kokoroVoice": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Kokorovoice",
+          "type": "string"
+        },
+        "kokoroSpeed": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 0.5,
+          "title": "Kokorospeed",
+          "type": "number"
+        },
+        "skill": {
+          "default": "",
+          "maxLength": 12000,
+          "title": "Skill",
+          "type": "string"
+        },
+        "brief": {
+          "default": "",
+          "maxLength": 64000,
+          "title": "Brief",
+          "type": "string"
+        },
+        "script": {
+          "default": "",
+          "maxLength": 64000,
+          "title": "Script",
+          "type": "string"
+        },
+        "language": {
+          "default": "English",
+          "maxLength": 64000,
+          "title": "Language",
+          "type": "string"
+        },
+        "targetSeconds": {
+          "default": 30,
+          "maximum": 3600,
+          "minimum": 1,
+          "title": "Targetseconds",
+          "type": "integer"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 64000,
+            "type": "string"
+          },
+          "maxItems": 250,
+          "title": "Refs",
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "$ref": "#/$defs/Note"
+          },
+          "maxItems": 500,
+          "title": "Notes",
+          "type": "array"
+        }
+      },
+      "title": "StoryPlan",
+      "type": "object"
+    },
     "Style": {
       "additionalProperties": false,
       "properties": {
@@ -563,6 +926,67 @@
   },
   "additionalProperties": false,
   "properties": {
+    "seriesId": {
+      "default": "",
+      "maxLength": 64000,
+      "pattern": "^[A-Za-z0-9_-]{0,64}$",
+      "title": "Seriesid",
+      "type": "string"
+    },
+    "seriesName": {
+      "default": "",
+      "maxLength": 250,
+      "title": "Seriesname",
+      "type": "string"
+    },
+    "plan": {
+      "$ref": "#/$defs/StoryPlan"
+    },
+    "quality": {
+      "default": "auto",
+      "enum": [
+        "auto",
+        "draft",
+        "high",
+        "master"
+      ],
+      "title": "Quality",
+      "type": "string"
+    },
+    "crf": {
+      "anyOf": [
+        {
+          "maximum": 51,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Crf"
+    },
+    "captionCues": {
+      "items": {
+        "$ref": "#/$defs/CaptionCue"
+      },
+      "title": "Captioncues",
+      "type": "array"
+    },
+    "captionStyle": {
+      "default": "",
+      "maxLength": 64000,
+      "title": "Captionstyle",
+      "type": "string"
+    },
+    "captionStyles": {
+      "items": {
+        "$ref": "#/$defs/CaptionStyle"
+      },
+      "title": "Captionstyles",
+      "type": "array"
+    },
     "code": {
       "default": "",
       "maxLength": 64000,

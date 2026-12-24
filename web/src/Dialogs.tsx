@@ -50,19 +50,22 @@ import {
   type Revision,
 } from "./model";
 import { Preview } from "./Preview";
+import { Format, NewStory, currentPart, family } from "./Formats";
 import { Comparison } from "./Diff";
 export function Dialogs() {
   const { modal, open } = useStudio();
   if (!modal) return null;
-  return modal === "projects" ? (
+  return modal === "new-project" || modal === "new-story" ? (
+    <NewStory newProject={modal === "new-project"} />
+  ) : modal === "projects" ? (
     <Library />
   ) : modal === "ai" ? (
     <Suspense fallback={<div className="toast">Opening AI settings…</div>}>
-      <AiSettings close={() => open("")} />
+      <AiSettings close={() => open("")} onOpenTools={() => open("tools")} />
     </Suspense>
   ) : modal === "tools" ? (
     <Suspense fallback={<div className="toast">Opening tool settings…</div>}>
-      <ToolsSettings close={() => open("")} />
+      <ToolsSettings close={() => open("")} onOpenAi={() => open("ai")} />
     </Suspense>
   ) : modal === "versions" ? (
     <HistoryPanel />
@@ -76,39 +79,6 @@ export function Dialogs() {
     <Commands />
   ) : null;
 }
-const formats = [
-  "1920 × 1080",
-  "1280 × 720",
-  "854 × 480",
-  "1080 × 1920",
-  "720 × 1280",
-  "1080 × 1080",
-  "3840 × 2160",
-];
-function Format({ v, set }: { v: Project; set: (v: Project) => void }) {
-  const value = v.width + " × " + v.height;
-  return (
-    <div className="pair">
-      <Select
-        label="Resolution"
-        value={value}
-        options={Array.from(new Set([...formats, value]))}
-        set={(s) => {
-          const [width, height] = s.split(" × ").map(Number);
-          set({ ...v, width, height });
-        }}
-      />
-      <Select
-        label="Frames per second"
-        value={String(v.fps)}
-        options={Array.from(
-          new Set(["24", "25", "30", "50", "60", String(v.fps)]),
-        )}
-        set={(s) => set({ ...v, fps: +s })}
-      />
-    </div>
-  );
-}
 function Settings() {
   const { p, open, edit } = useStudio();
   const [theme, set] = useState(localStorage.theme || "Dark");
@@ -116,7 +86,7 @@ function Settings() {
     <Modal title="Project settings" close={() => open("")}>
       <div className="stack">
         <Input
-          label="Project name"
+          label="Story title"
           value={p.name}
           set={(name) => edit({ name }, "name")}
         />
@@ -126,6 +96,7 @@ function Settings() {
           set={(tags) => edit({ tags: tags.split(",") }, "tags")}
         />
         <Format v={p} set={edit} />
+        <B className="bordered" onClick={()=>open("voice")}>Dialogue, Kokoro & captions</B>
         <hr />
         <Select
           label="Appearance"
@@ -167,7 +138,7 @@ function Library() {
   const [filter, set] = useState("Active"),
     [q, search] = useState(""),
     [legacy, load] = useState<Project[]>([]),
-    [name, rename] = useState(""),
+    [series, setSeries] = useState(""),
     [style, choose] = useState("All styles");
   const [busy, wait] = useState(false);
   useEffect(() => {
@@ -181,42 +152,20 @@ function Library() {
           .filter((a) => a.archived === (filter === "Archived"))
   ).filter(
     (a) =>
-      [a.name, ...a.tags].join(" ").toLowerCase().includes(q.toLowerCase()) &&
+      (!series || filter==="Legacy" || family(a)===series) &&
+      [a.seriesName||"", a.name, ...a.tags].join(" ").toLowerCase().includes(q.toLowerCase()) &&
       (style === "All styles" ||
         a.scenes.some(
           (s) => a.styles.find((t) => t.id === s.style)?.name === style,
         )),
   );
-  function duplicate(a: Project, blank = false) {
+  function duplicate(a: Project) {
     const v = {
       ...a,
       id: uid(),
-      name: blank ? name.trim() : a.name + (filter === "Legacy" ? "" : " copy"),
+      name: a.name + (filter === "Legacy" ? "" : " copy"),
       archived: false,
     };
-    if (blank)
-      Object.assign(v, {
-        tags: [],
-        audio: [],
-        markers: [],
-        speech: false,
-        captions: false,
-        scenes: [
-          {
-            id: uid(),
-            name: "Opening",
-            duration: 5,
-            background: "#262433",
-            camera: "Still",
-            transition: "Cut",
-            style: "",
-            layers: [{ ...layer("text"), text: v.name }],
-            voice: "",
-            caption: "",
-            prompt: "",
-          },
-        ],
-      });
     wait(true);
     create(v)
       .catch(notice)
@@ -226,20 +175,8 @@ function Library() {
     <Modal title="Project library" wide close={() => open("")}>
       <div className="stack">
         <div className="row wrap">
-          <input
-            className="grow"
-            aria-label="New project name"
-            placeholder="New project name"
-            value={name}
-            onChange={(e) => rename(e.target.value)}
-          />
-          <B
-            className="primary"
-            disabled={!name.trim() || busy}
-            onClick={() => duplicate(p, true)}
-          >
-            <Plus /> Create project
-          </B>
+          <B className="primary" disabled={busy} onClick={()=>open("new-project")}><Plus/>New project</B>
+          <B className="bordered" disabled={busy} onClick={()=>open("new-story")}><Plus/>New story</B>
           <B
             className="bordered"
             onClick={() =>
@@ -286,6 +223,10 @@ function Library() {
             ))}
           </div>
           <span className="grow" />
+          {filter!=="Legacy"&&<select aria-label="Filter by project" value={series} onChange={e=>setSeries(e.target.value)}>
+            <option value="">All projects</option>
+            {Array.from(new Map(projects.map(a=>[family(a),a.seriesName||a.name]))).map(([id,title])=><option key={id} value={id}>{title}</option>)}
+          </select>}
           <select
             aria-label="Filter by style"
             value={style}
@@ -322,6 +263,7 @@ function Library() {
                 }
               >
                 {a.scenes[0] && <Preview p={a} s={a.scenes[0]} />}
+                <small>{a.seriesName||a.name}</small>
                 <strong>{a.name}</strong>
               </button>
               <div className="row">
@@ -330,7 +272,7 @@ function Library() {
                 </span>
                 {filter !== "Legacy" && (
                   <>
-                    <B tip="Duplicate project" onClick={() => duplicate(a)}>
+                    <B tip="Duplicate story" onClick={() => duplicate(a)}>
                       <Copy />
                     </B>
                     <B
@@ -443,12 +385,14 @@ function HistoryPanel() {
   );
 }
 function Export() {
-  const { p, s, open, ffmpeg, updateJobs } = useStudio();
+  const { p, s, i, open, ffmpeg, updateJobs } = useStudio();
   const [v, set] = useState(p),
     [scope, select] = useState("Whole video"),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
   const [warnings, warn] = useState<string[]>([]);
+  const part = currentPart(v,i);
+  const output = scope==="Current part"?part:v;
   const [presets, savePresets] = useState<
     { width: number; height: number; fps: number }[]
   >(() => JSON.parse(localStorage.exportFormats || "[]"));
@@ -461,8 +405,8 @@ function Export() {
     wait(true);
     try {
       await api("jobs", {
-        project: v,
-        scene: scope === "Whole video" ? "" : s.id,
+        project: output,
+        scene: scope.startsWith("Scene ·") ? s.id : "",
       });
       await updateJobs();
       open("jobs");
@@ -482,15 +426,15 @@ function Export() {
             margin: "auto",
           }}
         >
-          <Preview p={v} s={scope === "Whole video" ? v.scenes[0] : s} />
+          <Preview p={v} s={scope.startsWith("Scene ·") ? s : output.scenes[0]} />
         </div>
         <Select
           label="Render range"
           value={scope}
-          options={["Whole video", "Scene · " + s.name]}
+          options={["Whole video", "Current part", "Scene · " + s.name]}
           set={select}
         />
-        <Format v={v} set={set} />
+        <Format v={v} set={values=>set({...v,...values})} />
         <div className="row wrap">
           <B
             className="bordered"
@@ -527,7 +471,7 @@ function Export() {
         <div className="row">
           <span className="grow">
             MP4 · H.264 ·{" "}
-            {clock(scope === "Whole video" ? lengthOf(v) : s.duration)}
+            {clock(scope.startsWith("Scene ·") ? s.duration : lengthOf(output))}
           </span>
           <span className="success">
             {ffmpeg ? "FFmpeg ready" : "Check FFmpeg"}
@@ -768,13 +712,20 @@ function Jobs() {
 function Commands() {
   const { p, open, addScene, show, seek, assist } = useStudio();
   const actions: [string, () => void][] = [
+    ["AI providers & stage defaults", () => open("ai")],
+    ["External AI tools (Codex, OpenCode, Antigravity)", () => open("tools")],
     ["Add scene", () => addScene()],
     ["AI Assist", () => assist()],
-    ...["Scenes", "Styles", "Media", "Characters", "Motion", "Audio"].map(
-      (k) => [k, () => show(k)] as [string, () => void],
+    ["Open Voices & Kokoro", () => open("voice")],
+    ["Open Transcribe & captions", () => open("transcribe")],
+    ["Open Rig editor", () => open("rig")],
+    ["Open 3D model stage", () => open("model3d")],
+    ["Open HyperFrames Studio", () => open("hyperframes")],
+    ...["Library", "Scenes", "Styles", "Media", "Text", "Characters", "Motion", "Audio"].map(
+      (k) => ["Panel · " + k, () => show(k)] as [string, () => void],
     ),
-    ...["projects", "export", "jobs", "settings", "versions"].map(
-      (k) => ["Open " + k, () => open(k)] as [string, () => void],
+    ...["projects", "new-project", "new-story", "export", "jobs", "settings", "versions"].map(
+      (k) => ["Open " + k.replace("-", " "), () => open(k)] as [string, () => void],
     ),
     ...p.scenes.map(
       (s, i) =>

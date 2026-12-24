@@ -1,4 +1,5 @@
 export type Layer = {
+  wink?:boolean;
   origin?:string;
   code?:string;
   id: string;
@@ -18,6 +19,9 @@ export type Layer = {
   hidden: boolean;
 };
 export type DialogueLine = {
+  language?:string;
+  speed?:number;
+  audio?:string;
   id: string;
   speaker: string;
   text: string;
@@ -26,6 +30,7 @@ export type DialogueLine = {
   voice: string;
 };
 export type Scene = {
+  part?:string;
   code?:string;
   id: string;
   name: string;
@@ -34,7 +39,7 @@ export type Scene = {
   style: string;
   styles: string[]; // secondary art styles (REQ STYLE-2)
   camera: "Still" | "Push in" | "Pull out" | "Pan left" | "Pan right";
-  transition: "Cut" | "Fade" | "Wipe";
+  transition: "Cut" | "Fade" | "Wipe" | "Wipe up" | "Curtain" | "Iris";
   prompt: string;
   voice: string;
   caption: string;
@@ -89,7 +94,17 @@ export type Cue = {
   prompt: Record<string, string>;
 };
 export type Mode = "code" | "mixed" | "video";
+export type StoryNote = { id:string; sceneId:string; time:number; x:number; y:number; text:string; include:boolean };
+export type StoryPlan = { kokoroVoice?:string; kokoroSpeed?:number; skill?:string; brief:string; script:string; language:string; targetSeconds:number; refs:string[]; notes:StoryNote[] };
 export type Project = {
+  seriesId?:string;
+  seriesName?:string;
+  plan?:StoryPlan;
+  quality?:"auto"|"draft"|"high"|"master";
+  crf?:number|null;
+  captionCues?:import("./captions").CaptionCue[];
+  captionStyle?:string;
+  captionStyles?:import("./captions").CaptionStyle[];
   code?:string;
   version: 1;
   id: string;

@@ -127,6 +127,7 @@ export default function Workspace({
     setAiMeta("");
     try {
       const r = await ai.generate({
+        context: {projectId:p.id},
         stage,
         prompt: promptText,
         instructions: instructions || undefined,

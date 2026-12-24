@@ -1,5 +1,22 @@
 # MotionStudio API and agent CLI
 
+See [planning, scheduling and local media](docs/studio-workflows.md) for the story workflow and CLI examples.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/planning/{id}/prompt` | Preview the next AI prompt using a validated story snapshot. |
+| `POST /api/planning/{id}/run` | Queue a step, an automated draft, narration or export. Returns a run ID. |
+| `GET /api/planning/{id}/runs` | Read stored attempts, steps, results, schedule and render IDs for a story. |
+| `POST /api/planning/{id}/runs/{runId}/cancel` | Request cancellation. Use the jobs API for a render already handed off. |
+| `GET /api/planning/{id}/chats` | Read the last 100 transcript records for a saved story. |
+| `GET /api/integrations/skills` | Read local HyperFrames and Remotion guides as text. |
+| `GET /api/voice/health`, `GET /api/voice/voices`, `POST /api/voice/start`, `POST /api/voice/generate` | Check or start the installed Kokoro service and create a registered audio asset, cue and word estimates. |
+| `GET /api/transcribe/status`, `POST /api/transcribe` | Check offline adapters and transcribe registered media using src, adapter, language and offset. |
+| `GET /api/hyperframes/status`, `POST /api/hyperframes/open` | Check the bridge and open a separate workspace for a validated project. |
+| `GET /api/hyperframes/workspace/{id}`, `POST /api/hyperframes/stop/{id}`, `POST /api/hyperframes/export/{id}` | Inspect, stop or render a HyperFrames copy. |
+
+The planning ID identifies a saved video. Related videos share a seriesId. Send the complete video under `project` and one of `script`, `storyboard`, `scene`, `auto`, `narrate` or `render` under `action`. For scene edits include `sceneId`. Optional fields include `instructions`, `skill`, `providerId` or `toolId`, `model`, `render`, `at` (ISO timestamp with offset), `repeat` (once, daily or weekly), and `parentId`. For manual replies use `pastedReply` on an immediate script, storyboard or scene request with rendering disabled. A returned candidate is a draft. Save an approved draft through the existing version and project routes.
+
 MotionStudio exposes a local HTTP API at `http://127.0.0.1:8877` and a command line client at `python -m api.cli`. Run commands from this project directory with the shared `E:\GenAI\.venv` active (or invoke `E:\GenAI\.venv\Scripts\python.exe -m api.cli ...`). The CLI uses HTTPX against the running app; it does not read or write the SQLite database directly.
 
 ## Start the app

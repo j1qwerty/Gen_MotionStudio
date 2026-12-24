@@ -84,12 +84,17 @@ export type ToolSummary = {
   enabled: boolean;
   notes: string;
   models: number;
+  lastTest?: { ok: boolean; message: string; model: string; latencyMs?: number | null; at?: string } | null;
 };
 export type ToolModelInfo = {
   id: string;
   starred: boolean;
   source: "fetched" | "manual";
   added: string;
+  label?: string;
+  provider?: string;
+  description?: string;
+  hidden?: boolean;
 };
 
 export const errText = (e: unknown) =>
@@ -131,7 +136,7 @@ export const ai = {
   deleteModel: (id: string, modelId: string) =>
     call<{ deleted: string }>(`providers/${id}/models/${encodeURIComponent(modelId)}`, undefined, "DELETE"),
   starModel: (id: string, modelId: string) =>
-    call<ModelInfo>(`providers/${id}/models/${encodeURIComponent(modelId)}/star`),
+    call<ModelInfo>(`providers/${id}/models/star`, { id: modelId }, "POST"),
 
   setStageDefault: (stage: string, d: Partial<BackendChoice> & { backend?: string }) =>
     call<StageDefault>(`stages/${stage}`, d, "PUT"),

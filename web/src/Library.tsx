@@ -18,9 +18,11 @@ import {
   FileJson2,
 } from "lucide-react";
 import { useStudio } from "./studio";
+import {parse as parseRig,compatible,compile} from "./rig";
+import type { Asset } from "./model";
 import { B, Input, Area, Check, Modal, Select, api, copy, notice, pick } from "./ui";
 import { Drawing } from "./Draw";
-import { uid, layer, line, type LibraryElement, type ElementVersion, type ElementKind } from "./model";
+import { uid, layer, line, lengthOf, type LibraryElement, type ElementVersion, type ElementKind } from "./model";
 import {
   KINDS,
   KIND_LABEL,
@@ -51,7 +53,8 @@ export function ElementPreview({ e, height = 260 }: { e: LibraryElement; height?
   const kind = CODE_KIND[e.kind] || e.kind;
   const [t, setT] = useState(1.2);
   const [playing, play] = useState(false);
-  const times = Array.from({ length: 12 }, (_, i) => (i * 6) / 12);
+  const samples=e.code?.startsWith("# MotionStudio rig ")?96:12;
+  const times = Array.from({ length: samples }, (_, i) => (i * 6) / samples);
   const { rows, error } = useElementRows(e.code, e.kind, 6, times);
   const raf = useRef(0);
   useEffect(() => {
@@ -128,11 +131,12 @@ export function ElementPreview({ e, height = 260 }: { e: LibraryElement; height?
       </div>
     );
   }
+  if(e.data?.boneClip)return <p>Choose a {e.data.boneClip.family} rig in your scene to apply this motion, or preview it in Rig.</p>;
   if (!e.code) {
     return <p className="muted" style={{ height }}>No code preview for this element.</p>;
   }
   if (rows) {
-    const ops = rows[Math.max(0, Math.min(rows.length - 1, Math.floor((t / 6) * 12)))]?.base || [];
+    const ops = rows[Math.max(0, Math.min(rows.length - 1, Math.floor((t / 6) * samples)))]?.base || [];
     return (
       <div className="stack">
         <div className="playerFrame" style={{ aspectRatio: "16/9", maxWidth: "100%" }}>
@@ -187,7 +191,7 @@ function SoundPreview({ code, duration }: { code: string; duration: number }) {
 
 export function placeIntoProject(
   e: LibraryElement,
-  ctx: { p: any; s: any; i: number; edit: (patch: any) => void; addScene?: (s?: any, at?: number) => void; select?: (id: string) => void; show?: (v: string) => void },
+  ctx: { p: any; s: any; i: number; edit: (patch: any) => void; addScene?: (s?: any, at?: number) => void; select?: (id: string) => void; show?: (v: string) => void; targetLayerId?: string },
 ) {
   const p = structuredClone(ctx.p);
   const scene = p.scenes[ctx.i];
@@ -229,7 +233,7 @@ export function placeIntoProject(
       break;
     }
     case "character": {
-      const copy2 = { ...layer("character", "", e.name), ...e.data, id: uid(), origin: e.id, code: e.code || "", size: 45 };
+      const copy2 = { ...layer("character", "", e.name), src: String(e.data?.src || ""), id: uid(), origin: e.id, code: e.code || "", size: 45 };
       scene.layers.push(copy2);
       ctx.select?.(copy2.id);
       break;
@@ -237,11 +241,19 @@ export function placeIntoProject(
     case "animation":
     case "effect": {
       const kind = e.kind === "animation" ? "motion" : "effect";
+      if(e.data?.boneClip){
+        const target=scene.layers.find((a:ReturnType<typeof layer>)=>a.id===ctx.targetLayerId)||
+          scene.layers.find((a:ReturnType<typeof layer>)=>parseRig(a.code||""));
+        const rig=parseRig(target?.code||"")?.[0];
+        if(!rig||!compatible(rig,e.data.boneClip))return notice("Choose a compatible "+e.data.boneClip.family+" rig with the required bones.");
+        target.code=compile(rig,e.data.boneClip);
+        break;
+      }
       put(p.presets, {
         id: "lb-" + e.id,
         name: e.name,
         kind,
-        action: "Keyframes",
+        action: e.kind === "animation" ? "Keyframes" : (["Shadow", "Glow", "Blur", "Grayscale"].includes(e.data?.action) ? e.data.action : "Shadow"),
         duration: e.data?.duration || 2,
         delay: e.data?.delay || 0,
         easing: (e.data?.easing as any) || "ease-out",
@@ -250,7 +262,7 @@ export function placeIntoProject(
         frames: e.data?.frames || [],
         code: e.code || "",
       });
-      const aim = scene.layers.find((l: any) => l.id === ctx.p.scenes[ctx.i].layers.find((x: any) => x.id === l.id)?.id);
+      const aim = (ctx.targetLayerId && scene.layers.find((l: any) => l.id === ctx.targetLayerId)) || scene.layers[0];
       if (aim) aim[kind] = "lb-" + e.id;
       break;
     }
@@ -304,6 +316,21 @@ export function placeIntoProject(
   notice(`Placed “${e.name}” into the project`);
 }
 
+export function placeAssetIntoProject(asset: Asset, ctx: ReturnType<typeof useStudio>) {
+  if (asset.kind === "audio") {
+    const cue = {
+      id: uid(), name: asset.name, kind: "music" as const, src: asset.src,
+      scene: ctx.s.id, start: 0, trim: 0, duration: Math.max(1, lengthOf(ctx.p)),
+      volume: 0.8, fade: 0, loop: false, muted: false, prompt: {},
+    };
+    ctx.edit({ audio: [...ctx.p.audio, cue] });
+    ctx.show("Audio"); ctx.setFocus(cue.id);
+    return;
+  }
+  const item = layer(asset.kind, asset.src, asset.name);
+  ctx.add(item);
+}
+
 /* ---------------- element editor modal ---------------- */
 
 export function ElementEditor({ e, onClose }: { e: LibraryElement; onClose: () => void }) {
@@ -318,7 +345,7 @@ export function ElementEditor({ e, onClose }: { e: LibraryElement; onClose: () =
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMeta, setAiMeta] = useState("");
   const [choice, setChoice] = useState<BackendChoice>({ providerId: "", toolId: "", model: "" });
-  const { open } = useStudio();
+  const { open, p: project } = useStudio();
   const stage = stageForKind(e.kind);
   async function askAi() {
     setAiBusy(true);
@@ -340,6 +367,7 @@ export function ElementEditor({ e, onClose }: { e: LibraryElement; onClose: () =
         providerId: choice.providerId || undefined,
         toolId: choice.toolId || undefined,
         model: choice.model || undefined,
+        context: { projectId: project.id, element: e.name },
       });
       const text = out.text.trim();
       const fenced = /\`\`\`(?:python|py)?\s*\n([\s\S]*?)\`\`\`/.exec(text);
@@ -550,7 +578,7 @@ export function paletteCardCode(name: string, colors: string[]) {
 
 export function Library({ variant = "panel" }: { variant?: "panel" | "page" }) {
   const studio = useStudio();
-  const [kind, chooseKind] = useState<ElementKind>("style");
+  const [kind, chooseKind] = useState<ElementKind | "assets">("assets");
   const [query, setQuery] = useState("");
   const [elements, setElements] = useState<LibraryElement[]>([]);
   const [selected, select] = useState<LibraryElement | null>(null);
@@ -560,6 +588,9 @@ export function Library({ variant = "panel" }: { variant?: "panel" | "page" }) {
   const [gen, openGen] = useState(false);
   const [creating, openCreate] = useState(false);
   const [error, fail] = useState("");
+  const [assetQuery, setAssetQuery] = useState("");
+  const [assetKind, setAssetKind] = useState("all");
+  const [assetDetail, setAssetDetail] = useState<Asset | null>(null);
 
   async function refresh() {
     try {
@@ -570,7 +601,8 @@ export function Library({ variant = "panel" }: { variant?: "panel" | "page" }) {
     }
   }
   useEffect(() => {
-    refresh();
+    if (kind !== "assets") refresh();
+    else fail("");
     select(null);
     setDetail(null);
   }, [kind]);
@@ -593,19 +625,33 @@ export function Library({ variant = "panel" }: { variant?: "panel" | "page" }) {
   }
 
   const kindOptions = KINDS;
+  const visibleAssets = studio.assets.filter((a) =>
+    (assetKind === "all" || a.kind === assetKind) &&
+    (!assetQuery || `${a.name} ${a.source} ${a.license}`.toLowerCase().includes(assetQuery.toLowerCase()))
+  );
+  function dragAsset(e: React.DragEvent, asset: Asset) {
+    e.dataTransfer.setData("application/x-motionstudio-asset", JSON.stringify(asset));
+    e.dataTransfer.effectAllowed = "copy";
+  }
 
   return (
     <div className={"stack libraryBrowser" + (variant === "page" ? " page" : "")}>
-      <div className="row wrap">
+      {variant==="panel"?<Select<ElementKind|"assets"> label="Library" value={kind} options={[["assets","Media assets ("+studio.assets.length+")"],...kindOptions]} set={v=>{chooseKind(v);setQuery("");setAssetDetail(null)}}/>:<div className="row wrap">
         <div className="tabs libraryTabs">
+          <B className={kind === "assets" ? "current" : ""} onClick={() => chooseKind("assets")}>Assets <small>{studio.assets.length}</small></B>
           {kindOptions.map(([k, label]) => (
             <B key={k} className={kind === k ? "current" : ""} onClick={() => chooseKind(k)}>
               {label}
             </B>
           ))}
         </div>
-      </div>
-      <div className="row wrap">
+      </div>}
+      {kind === "assets" ? <div className="row wrap libraryFilters">
+        <Search />
+        <input className="grow" aria-label="Search assets" placeholder="Search assets" value={assetQuery} onChange={(e) => setAssetQuery(e.target.value)} />
+        <Select label="Type" value={assetKind} options={[["all", "All media"], ["image", "Images"], ["video", "Video"], ["audio", "Audio"]]} set={setAssetKind} />
+        <B className="primary" onClick={() => studio.upload()}><Plus /> Import media</B>
+      </div> : <div className="row wrap">
         <Search />
         <input
           className="grow"
@@ -631,11 +677,20 @@ export function Library({ variant = "panel" }: { variant?: "panel" | "page" }) {
           <Copy /> Copy reference code
         </B>
         <B className="bordered" onClick={() => openCreate(true)}><Plus /> New {KIND_LABEL[kind].toLowerCase()}</B>
-      </div>
+      </div>}
       {error && <p className="error">{error}</p>}
-      <div className={variant === "page" ? "libraryGrid" : "libraryList"}>
+      {kind === "assets" ? <div className={variant === "page" ? "libraryGrid" : "libraryList"}>
+        {visibleAssets.map((a) => <article key={a.src} className="libraryCard assetCard" draggable onDragStart={(ev) => dragAsset(ev, a)}>
+          <button className="assetThumb" onClick={() => setAssetDetail(a)} aria-label={`Preview and inspect ${a.name}`}>
+            {a.kind === "image" ? <img src={a.src} alt="" loading="lazy" /> : a.kind === "video" ? <video src={a.src} muted preload="metadata" /> : <span className="assetAudioGlyph">♫</span>}
+          </button>
+          <div className="assetCardInfo"><span className="badge kind">{a.kind}</span><strong className="truncate">{a.name}</strong><small className="muted truncate">{a.source || "Local asset"} · {a.license || "License not recorded"}</small></div>
+          <div className="row libraryCardActions"><B className="primary" onClick={() => placeAssetIntoProject(a, studio)}>Add to scene</B><B onClick={() => setAssetDetail(a)}>Details</B></div>
+        </article>)}
+        {!visibleAssets.length && <div className="libraryEmpty"><LibraryIcon /><strong>{assetQuery ? "No matching media" : "Your media library is empty"}</strong><span>Import images, video or audio, then add them to the selected scene or drag them to the timeline.</span></div>}
+      </div> : <div className={variant === "page" ? "libraryGrid" : "libraryList"}>
         {shown.map((e) => (
-          <div key={e.id} className={"libraryCard" + (selected?.id === e.id ? " active" : "")}>
+          <div key={e.id} className={"libraryCard" + (selected?.id === e.id ? " active" : "")} draggable onDragStart={(ev) => { ev.dataTransfer.setData("application/x-motionstudio-element", JSON.stringify(e)); ev.dataTransfer.effectAllowed = "copy"; }}>
             <button className="libraryCardMain" onClick={() => (selected?.id === e.id ? select(null) : openDetail(e))}>
               <span className="badge kind">{KIND_LABEL[e.kind]}</span>
               {e.kind === "palette" ? (
@@ -652,7 +707,7 @@ export function Library({ variant = "panel" }: { variant?: "panel" | "page" }) {
               <small className="muted">v{e.version} · {e.origin}</small>
             </button>
             <div className="row libraryCardActions">
-              <B tip="Place into project" className="primary" onClick={() => placeIntoProject(e, studio)}><Download /></B>
+              <B tip="Place into project" className="primary" onClick={() => placeIntoProject(e, {...studio,targetLayerId:studio.l?.id})}><Download /></B>
               <B tip="Edit code" onClick={() => editElement(e)}><Save /></B>
               <B
                 tip="Copy prompt"
@@ -667,7 +722,13 @@ export function Library({ variant = "panel" }: { variant?: "panel" | "page" }) {
           </div>
         ))}
         {!shown.length && <p className="muted">No {KIND_LABEL[kind].toLowerCase()}s yet. Create one or import from a project.</p>}
-      </div>
+      </div>}
+      {kind === "assets" && assetDetail && <section className="libraryDetail stack">
+        <div className="row"><strong className="grow">Asset details</strong><B onClick={() => setAssetDetail(null)}>Close</B></div>
+        {assetDetail.kind === "image" ? <img className="assetDetailPreview" src={assetDetail.src} alt={assetDetail.name} /> : assetDetail.kind === "video" ? <video className="assetDetailPreview" controls src={assetDetail.src} /> : <audio controls src={assetDetail.src} />}
+        {(["name", "source", "license", "prompt"] as const).map((key) => <Input key={key} label={key} value={assetDetail[key]} set={(value) => setAssetDetail({ ...assetDetail, [key]: value })} />)}
+        <div className="row"><small className="muted grow">Stored locally · {assetDetail.kind}</small><B className="primary" onClick={async () => { try { await api("assets", assetDetail, "PUT"); await studio.refresh(); setAssetDetail(null); notice("Asset details saved"); } catch (err) { notice(String(err)); } }}>Save details</B></div>
+      </section>}
 
       {detail && selected && (
         <details open className="libraryDetail">
@@ -746,7 +807,7 @@ export function Library({ variant = "panel" }: { variant?: "panel" | "page" }) {
 
       {editing && <ElementEditor e={editing} onClose={() => { editElement(null); refresh(); }} />}
       {gen && <PaletteGen onClose={() => { openGen(false); refresh(); }} />}
-      {creating && (
+      {creating && kind !== "assets" && (
         <NewElement
           kind={kind}
           onClose={() => {

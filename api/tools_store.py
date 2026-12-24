@@ -44,16 +44,26 @@ TOOL_PRESETS = {
     "codex": {
         "label": "Codex CLI",
         "exe": "codex",
-        "baseArgs": ["exec", "--ephemeral", "--sandbox", "read-only",
-                     "--skip-git-repo-check"],
+        "baseArgs": [
+            "exec",
+            "--ephemeral",
+            "--sandbox",
+            "read-only",
+            "--skip-git-repo-check",
+            "--color",
+            "never",
+            "--json",
+            "-c",
+            'approval_policy="never"',
+        ],
         "promptVia": "stdin",
         "modelFlag": "-m",
-        "listModels": False,
+        "listModels": True,
     },
     "opencode": {
         "label": "OpenCode",
         "exe": "opencode",
-        "baseArgs": ["run"],
+        "baseArgs": ["run", "--format", "json"],
         "promptVia": "stdin",
         "modelFlag": "-m",
         "listModels": True,
@@ -69,10 +79,10 @@ TOOL_PRESETS = {
     "antigravity": {
         "label": "Antigravity (agy)",
         "exe": "agy",
-        "baseArgs": ["-p", "{prompt}"],
-        "promptVia": "arg",
+        "baseArgs": ["--output-format", "json", "--no-server"],
+        "promptVia": "stdin",
         "modelFlag": "--model",
-        "listModels": False,
+        "listModels": True,
     },
     "custom": {
         "label": "Custom command",
@@ -200,19 +210,41 @@ def delete_tool(tid: str) -> bool:
 
 def list_models(tid: str) -> list[dict]:
     rows = _load(TOOL_MODELS_KEY, {}).get(tid, [])
-    return sorted(rows, key=lambda m: (not m.get("starred"), str(m.get("id", "")).lower()))
+    return sorted(
+        rows,
+        key=lambda m: (
+            not m.get("starred"),
+            bool(m.get("hidden")),
+            str(m.get("id", "")).lower(),
+        ),
+    )
 
 
-def merge_models(tid: str, fetched: list[str], *, source="fetched") -> list[dict]:
-    rows = {m["id"]: m for m in _load(TOOL_MODELS_KEY, {}).get(tid, [])}
-    for mid in fetched or []:
-        mid = str(mid).strip()
+def merge_models(tid: str, fetched: list, *, source="fetched") -> list[dict]:
+    """Merge fetched model ids or metadata dicts; manual/starred entries survive."""
+    rows = {m["id"]: dict(m) for m in _load(TOOL_MODELS_KEY, {}).get(tid, [])}
+    for entry in fetched or []:
+        if isinstance(entry, dict):
+            mid = str(entry.get("id") or "").strip()
+            meta = {
+                k: entry[k]
+                for k in ("label", "provider", "description", "hidden")
+                if k in entry and entry[k] not in (None, "")
+            }
+        else:
+            mid = str(entry).strip()
+            meta = {}
         if not mid or len(mid) > 160:
             continue
         if mid not in rows:
-            rows[mid] = {"id": mid, "starred": False, "source": source, "added": _now()}
+            doc = {"id": mid, "starred": False, "source": source, "added": _now()}
+            doc.update(meta)
+            rows[mid] = doc
         else:
             rows[mid]["source"] = source
+            if "hidden" not in meta:
+                rows[mid].pop("hidden", None)
+            rows[mid].update(meta)
     _save_models(tid, list(rows.values()))
     return list_models(tid)
 
@@ -250,9 +282,36 @@ def _save_models(tid: str, rows: list[dict]) -> None:
     store.put_setting(TOOL_MODELS_KEY, all_models)
 
 
+def record_test_result(tid: str, result: dict) -> dict | None:
+    """Persist last connection test metadata on the tool record."""
+    tools = _load(TOOLS_KEY, [])
+    for t in tools:
+        if t.get("id") != tid:
+            continue
+        t["lastTest"] = {
+            "ok": bool(result.get("ok")),
+            "message": str(result.get("message") or "")[:300],
+            "model": str(result.get("model") or "")[:160],
+            "latencyMs": result.get("latencyMs"),
+            "at": _now(),
+        }
+        store.put_setting(TOOLS_KEY, tools)
+        return t["lastTest"]
+    return None
+
+
 def all_models() -> dict[str, list[dict]]:
-    return {tid: sorted(rows, key=lambda m: (not m.get("starred"), str(m.get("id", "")).lower()))
-            for tid, rows in _load(TOOL_MODELS_KEY, {}).items()}
+    return {
+        tid: sorted(
+            rows,
+            key=lambda m: (
+                not m.get("starred"),
+                bool(m.get("hidden")),
+                str(m.get("id", "")).lower(),
+            ),
+        )
+        for tid, rows in _load(TOOL_MODELS_KEY, {}).items()
+    }
 
 
 def status() -> dict:
