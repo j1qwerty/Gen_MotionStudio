@@ -1,0 +1,23 @@
+{
+  "name": "motion-studio",
+  "private": true,
+  "scripts": {
+    "dev": "node run-stack.mjs dev",
+    "start": "node run-stack.mjs start",
+    "check": "pnpm --dir web run check && pnpm --dir web2 run check",
+    "build": "pnpm --dir web run build && pnpm --dir web2 run build",
+    "test": "..\\..\\.venv\\Scripts\\python.exe -m pytest tests -q",
+    "test:phases": "pnpm test:phase1 && pnpm test:phase2 && pnpm test:phase3 && pnpm test:phase4 && pnpm test:phase5",
+    "test:phase1": "..\\..\\.venv\\Scripts\\python.exe -m pytest tests -m phase1 -q",
+    "test:phase2": "..\\..\\.venv\\Scripts\\python.exe -m pytest tests -m phase2 -q",
+    "test:phase3": "..\\..\\.venv\\Scripts\\python.exe -m pytest tests -m phase3 -q",
+    "test:phase4": "..\\..\\.venv\\Scripts\\python.exe -m pytest tests -m phase4 -q",
+    "test:phase5": "..\\..\\.venv\\Scripts\\python.exe -m pytest tests -m phase5 -q",
+    "test:live-tools": "set MOTIONSTUDIO_LIVE_TOOL_TESTS=1&& ..\\..\\.venv\\Scripts\\python.exe -m pytest tests\\test_live_tools.py -q",
+    "smoke": "node web/smoke.mjs",
+    "dev:web": "pnpm --dir web run dev",
+    "dev:web2": "pnpm --dir web2 run dev",
+    "build:web2": "pnpm --dir web2 run build",
+    "check:web2": "pnpm --dir web2 run check"
+  }
+}
